@@ -381,6 +381,24 @@ function vQ(c) {
     '<div class="meta">Zahlen ohne Klammer zählen für Block I, Ergebnisse in Klammern nicht – wie auf dem Zeugnis. Tippe auf ein Ergebnis, um es fest einzubringen (grüner Punkt), auszuschließen oder wieder automatisch wählen zu lassen. Pflichtergebnisse (eA, Kernfächer, Prüfungsfächer, Geschichte, eine Naturwissenschaft) zählen immer und sind gesperrt.</div>' +
     (Object.keys(pick).length ? '<button class="link" data-a="pickReset">Alle Auswahlen zurücksetzen</button>' : '');
 }
+function trend(gs) {
+  const l = gs.slice().sort((a, b) => a.d.localeCompare(b.d) || a.at - b.at);
+  if (l.length < 2) return '';
+  const W = 320, H = 132, L = 26, R = 10, T = 10, B = 22, iw = W - L - R, ih = H - T - B;
+  const x = (i) => L + (l.length === 1 ? iw / 2 : i * iw / (l.length - 1)), y = (p) => T + ih - p / 15 * ih;
+  let avgRun = 0; const runPts = l.map((g, i) => { avgRun += g.p; return [x(i), y(avgRun / (i + 1))]; });
+  const grid = [0, 5, 10, 15].map((p) => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(p) + '" y2="' + y(p) + '" stroke="var(--line)" stroke-width="1"/><text x="' + (L - 6) + '" y="' + (y(p) + 4) + '" text-anchor="end" font-size="10" fill="var(--mute)">' + p + '</text>').join('');
+  const path = (pts) => pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+  const dots = l.map((g, i) => '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(g.p).toFixed(1) + '" r="5" ' + (g.t === 'K' ? 'fill="var(--acc)"' : 'fill="var(--card)" stroke="var(--acc)" stroke-width="2"') + '><title>' + TL[g.t] + ' ' + dstr(g.d) + ': ' + g.p + ' P</title></circle>').join('');
+  const first = l.slice(0, Math.ceil(l.length / 2)), last = l.slice(Math.floor(l.length / 2));
+  const diff = avg(last) - avg(first), dir = Math.abs(diff) < 0.5 ? 'stabil' : diff > 0 ? 'aufwärts (+' + fmt(diff) + ' P)' : 'abwärts (' + fmt(diff) + ' P)';
+  return '<section class="stack"><div class="sh"><h2 class="lbl">Verlauf</h2><span class="meta">Trend ' + dir + '</span></div><div class="card pad" style="padding:12px 12px 8px">' +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Verlauf der ' + l.length + ' Noten, Trend ' + dir + '" style="display:block;font-family:inherit">' + grid +
+    '<path d="' + path(runPts) + '" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="4 4"/>' +
+    '<path d="' + path(l.map((g, i) => [x(i), y(g.p)])) + '" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>' + dots +
+    '<text x="' + L + '" y="' + (H - 4) + '" font-size="10" fill="var(--mute)">' + dstr(l[0].d).slice(0, 6) + '</text><text x="' + (W - R) + '" y="' + (H - 4) + '" text-anchor="end" font-size="10" fill="var(--mute)">' + dstr(l[l.length - 1].d).slice(0, 6) + '</text></svg>' +
+    '<div class="small" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px"><span>● Klausur</span><span>○ Test / mündlich</span><span>- - laufender Schnitt</span></div></div></section>';
+}
 function vDetail(c) {
   const s = data.subjects[ui.detail], st = c.stat[s.id], r = rnd(st.a);
   const list = (arr, emptyText) => '<div class="card">' + (arr.length ? arr.slice().sort(byDate).map((g) => gradeRow(g, TLONG[g.t], dstr(g.d))).join('') : '<div class="empty">' + emptyText + '</div>') + '</div>';
@@ -389,6 +407,7 @@ function vDetail(c) {
     '<div class="card pad stack" style="gap:14px"><div style="display:flex;align-items:flex-end;justify-content:space-between"><div><div class="meta" style="font-weight:500">Schnitt ' + c.sem + '</div><div class="num" style="display:flex;align-items:baseline;gap:6px"><span style="font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.1">' + fmt(st.a, 2) + '</span><span class="meta" style="font-weight:600">Punkte</span></div></div><div class="num" style="text-align:right"><div style="font-size:20px;font-weight:700;color:var(--acc)">' + (r == null ? '–' : r + ' P') + '</div><div class="meta">' + (r == null ? 'noch keine Note' : 'Note ' + TEND[r]) + '</div></div></div>' +
     '<div class="track" style="height:6px"><i style="width:' + (st.a == null ? 0 : (st.a / 15 * 100).toFixed(1)) + '%;background:' + band(st.a) + '"></i></div>' +
     '<div class="two"><div class="tile"><div class="small">Klausuren · ' + Math.round(c.w * 100) + ' %</div><div class="num" style="font-size:18px;font-weight:700">Ø ' + fmt(st.ak, 2) + '</div></div><div class="tile"><div class="small">Sonstige · ' + (100 - Math.round(c.w * 100)) + ' %</div><div class="num" style="font-size:18px;font-weight:700">Ø ' + fmt(st.ao, 2) + '</div></div></div></div>' +
+    trend(st.k.concat(st.o)) +
     '<section class="stack"><h2 class="lbl">Halbjahre</h2><div class="card pad" style="padding:12px"><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">' + semAvgs(s.id).map(([sem, a]) => '<button class="tile num" style="text-align:center;' + (sem === c.sem ? 'background:var(--soft);color:var(--acc)' : '') + '" data-a="sem" data-v="' + sem + '" aria-label="Halbjahr ' + sem + ' anzeigen"><div class="small" style="color:inherit">' + sem + '</div><div style="font-size:17px;font-weight:700">' + (a == null ? '–' : rnd(a) + ' P') + '</div><div class="small">' + (a == null ? 'leer' : 'Ø ' + fmt(a)) + '</div></button>').join('') + '</div></div></section>' +
     '<section class="stack"><h2 class="lbl">Klausuren</h2>' + list(st.k, 'Noch keine Klausur eingetragen.') + '</section>' +
     '<section class="stack"><h2 class="lbl">Tests und mündliche Leistung</h2>' + list(st.o, 'Noch keine Tests oder mündlichen Noten.') + '</section></div>';
@@ -466,7 +485,7 @@ function vSettings(c) {
     '<button class="row" style="min-height:52px" data-a="paste"><span class="name grow">Sicherung als Text einfügen</span>' + ico(I.right, 16) + '</button></div>' +
     (ui.importMsg ? '<div class="meta" role="status">' + esc(ui.importMsg) + '</div>' : '') +
     '<div class="meta">' + ('Deine Noten liegen nur auf diesem Gerät, niemand sonst kann sie sehen. Sie funktionieren auch offline. ' + (lastBackup() ? 'Letzte Sicherung: ' + dstr(isoLocal(new Date(lastBackup()))) + '.' : 'Noch keine Sicherung gespeichert.')) + '</div></section>' +
-    '<div class="meta" style="text-align:center">GRADELY · Version 2.1</div></div>';
+    '<div class="meta" style="text-align:center">GRADELY · Version 2.2</div></div>';
 }
 function vEdit(c) {
   const lk = c.subjects.filter((s) => s.type === 'LK').length;
