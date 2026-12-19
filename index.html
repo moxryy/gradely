@@ -133,9 +133,9 @@ const DEFAULTS = [['Deutsch','GK'],['Mathematik','LK'],['Englisch','GK'],['Biolo
 const LS = 'gradely.v1';
 
 /* ---------- data + storage ---------- */
-let data = { subjects: {}, grades: {}, settings: { weight: 50, lkDouble: true, sem: 'Q1.1', theme: 'light', exams: [], pick: {} } };
+let data = { subjects: {}, grades: {}, events: {}, settings: { weight: 50, lkDouble: true, sem: 'Q1.1', theme: 'light', exams: [], pick: {} } };
 let mode = 'local', loaded = false, loadNote = '', saveNote = '', col = null, localCopy = null;
-let ui = { tab: 'home', calcView: 'next', subView: 'sem', editG: null, detail: null, edit: false, editFrom: 'settings', sheet: false, fSub: null, fType: 'K', fPts: null, fDate: today(), filter: 'all', cSub: null, cTarget: 9, cType: 'K', addErr: '', newName: '', newType: 'GK', toast: null, out: null };
+let ui = { evOpen: false, editE: null, fromEvent: null, ev: { s: '', t: 'K', d: '', note: '' }, tab: 'home', calcView: 'next', subView: 'sem', editG: null, detail: null, edit: false, editFrom: 'settings', sheet: false, fSub: null, fType: 'K', fPts: null, fDate: today(), filter: 'all', cSub: null, cTarget: 9, cType: 'K', addErr: '', newName: '', newType: 'GK', toast: null, out: null };
 
 const cleanSettings = (v) => ({
   weight: (WEIGHTS.find(([w]) => Math.abs(w - Number(v && v.weight)) < 0.01) || WEIGHTS[0])[0],
@@ -153,10 +153,12 @@ const cleanGrade = (id, v) => {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(v.d) ? v.d : today();
   return { id, s: v.s, t: v.t, p, d, sem: SEMS.includes(v.sem) ? v.sem : 'Q1.1', at: Number(v.at) || 0 };
 };
+const cleanEvent = (id, v) => v && typeof v.s === 'string' && ['K','T','M'].includes(v.t) && /^\d{4}-\d{2}-\d{2}$/.test(v.d) ? { id, s: v.s, t: v.t, d: v.d, note: typeof v.note === 'string' ? v.note.slice(0, 80) : '' } : null;
 const readLocal = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
 const writeLocal = () => { try { localStorage.setItem(LS, JSON.stringify(data)); } catch (e) { saveNote = 'Speichern auf diesem Gerät ist hier nicht möglich.'; } };
 const fromPlain = (j) => {
-  const out = { subjects: {}, grades: {}, settings: cleanSettings(j && j.settings) };
+  const out = { subjects: {}, grades: {}, events: {}, settings: cleanSettings(j && j.settings) };
+  Object.values((j && j.events) || {}).forEach((v) => { const c = cleanEvent(String(v.id), v); if (c) out.events[c.id] = c; });
   Object.values((j && j.subjects) || {}).forEach((s) => { const c = cleanSubject(String(s.id), s); if (c) out.subjects[c.id] = c; });
   Object.values((j && j.grades) || {}).forEach((g) => { const c = cleanGrade(String(g.id), g); if (c) out.grades[c.id] = c; });
   return out;
@@ -175,6 +177,8 @@ const store = {
   dropSubject(id) { delete data.subjects[id]; persist('s_' + id, null); },
   grade(g) { data.grades[g.id] = g; persist('g_' + g.id, { kind: 'grade', s: g.s, t: g.t, p: g.p, d: g.d, sem: g.sem, at: g.at }); },
   dropGrade(id) { delete data.grades[id]; persist('g_' + id, null); },
+  event(e) { data.events[e.id] = e; persist(); },
+  dropEvent(id) { delete data.events[id]; persist(); },
   settings(patch) { data.settings = Object.assign({}, data.settings, patch); applyTheme(); persist('settings', Object.assign({ kind: 'settings' }, data.settings)); }
 };
 
@@ -316,10 +320,35 @@ function vOnboard(c) {
     '</div>' +
     '<div class="card pad stack"><h2>Sicherung zurückholen</h2><div class="meta">Du hast GRADELY schon benutzt? Speichere dort unter Einstellungen eine Sicherung und lade sie hier – als Datei oder als kopierten Text.</div><button class="btn2" data-a="import">Sicherungsdatei laden</button><button class="btn2" data-a="paste">Kopierten Text einfügen</button>' + (ui.importMsg ? '<div class="err">' + esc(ui.importMsg) + '</div>' : '') + '</div></div>';
 }
+const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const dayDiff = (d) => { const [y, m, dd] = d.split('-').map(Number), a = new Date(y, m - 1, dd), n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((a - n) / 864e5); };
+const whenText = (d) => { const x = dayDiff(d); return x === 0 ? 'heute' : x === 1 ? 'morgen' : x === -1 ? 'gestern' : x > 1 ? 'in ' + x + ' Tagen' : 'vor ' + (-x) + ' Tagen'; };
+const dayLabel = (d) => { const [y, m, dd] = d.split('-').map(Number); return WD[new Date(y, m - 1, dd).getDay()] + ' ' + pad(dd) + '.' + pad(m) + '.'; };
+function eventsBlock() {
+  const ev = Object.values(data.events).filter((e) => data.subjects[e.s]).sort((a, b) => a.d.localeCompare(b.d));
+  const due = ev.filter((e) => dayDiff(e.d) < 0), next = ev.filter((e) => dayDiff(e.d) >= 0).slice(0, 5);
+  const row = (e) => { const x = dayDiff(e.d), past = x < 0, soon = x >= 0 && x <= 3;
+    return '<div class="row" style="padding:8px 6px 8px 14px"><div class="num" style="width:44px;flex:none;text-align:center;line-height:1.15"><div class="small" style="color:' + (soon ? 'var(--warn)' : 'var(--mute)') + ';font-weight:600">' + dayLabel(e.d).slice(0, 2) + '</div><div style="font-weight:700">' + dayLabel(e.d).slice(3, 9) + '</div></div>' +
+      '<button class="grow" style="text-align:left;min-height:44px" data-a="editEvent" data-id="' + esc(e.id) + '" aria-label="Termin bearbeiten: ' + esc(data.subjects[e.s].name) + ' ' + TL[e.t] + ' ' + dayLabel(e.d) + '"><div class="name">' + esc(data.subjects[e.s].name) + ' · ' + TL[e.t] + '</div><div class="meta"' + (soon ? ' style="color:var(--warn);font-weight:600"' : '') + '>' + whenText(e.d) + (e.note ? ' · ' + esc(e.note) : '') + '</div></button>' +
+      (past ? '<button class="chip on" style="min-height:40px;border-radius:10px;padding:0 12px" data-a="gradeEvent" data-id="' + esc(e.id) + '">Note eintragen</button>' : '') + '</div>'; };
+  return '<section class="stack"><div class="sh"><h2>Termine</h2><button class="link" data-a="newEvent">+ Termin</button></div>' +
+    (due.length || next.length ? '<div class="card">' + due.concat(next).map(row).join('') + '</div>' : '<div class="card"><button class="row" data-a="newEvent" style="min-height:52px;color:var(--mute)">Klausur oder Test eintragen, um rechtzeitig daran zu denken</button></div>') + '</section>';
+}
+function vEvent(c) {
+  const ed = ui.editE && data.events[ui.editE], f = ui.ev, fs = data.subjects[f.s] ? f.s : (c.subjects[0] && c.subjects[0].id);
+  return '<div class="ov"><button class="dim" data-a="closeEvent" aria-label="Schließen"></button><div class="sheet" role="dialog" aria-modal="true" aria-label="Termin"><div class="grip"></div>' +
+    '<div class="sh" style="margin-top:-6px"><h2 style="font-size:20px">' + (ed ? 'Termin bearbeiten' : 'Neuer Termin') + '</h2><button class="icon" style="margin-right:-10px" data-a="closeEvent" aria-label="Schließen">' + ico(I.x) + '</button></div>' +
+    '<div class="stack"><div class="lbl">Fach</div>' + chips(c.subjects.map((s) => [s.id, s.name]), 'evS', fs) + '</div>' +
+    '<div class="stack"><div class="lbl">Art</div>' + seg([['K','Klausur'],['T','Test'],['M','Mündlich']], 'evT', f.t) + '</div>' +
+    '<div class="stack"><label for="evD" class="lbl">Datum</label><input id="evD" type="date" class="field" value="' + esc(f.d) + '" data-c="evD"></div>' +
+    '<div class="stack"><label for="evN" class="lbl">Notiz (optional)</label><input id="evN" class="field" maxlength="80" placeholder="z. B. Thema: Analysis" value="' + esc(f.note) + '" data-c="evN"></div>' +
+    (ed ? '<div style="display:flex;gap:10px"><button class="btn2" style="min-height:52px;color:var(--warn)" data-a="delEvent">Löschen</button><button class="btn grow" style="min-height:52px" data-a="saveEvent">Speichern</button></div>' : '<button class="btn" style="min-height:52px" data-a="saveEvent">Speichern</button>') + '</div></div>';
+}
 function vHome(c) {
   const recent = c.gs.slice().sort(byDate).slice(0, 4);
   return '<div class="v"><div class="hd"><div><div class="brand">GRADELY</div><h1>Übersicht</h1></div><button class="pill" data-a="tab" data-v="settings" aria-label="Halbjahr wechseln">' + c.sem + ' · Halbjahr</button></div>' + notes() +
     '<div class="card pad" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div><div class="meta" style="font-weight:500">Gesamtschnitt</div><div class="num" style="display:flex;align-items:baseline;gap:6px;margin-top:2px"><span style="font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.1">' + fmt(c.overall, 2) + '</span><span class="meta" style="font-weight:600">Punkte</span></div></div><div style="text-align:right"><div class="num" style="font-weight:600">≈ Note ' + noteOf(c.overall) + '</div><div class="meta">' + c.subjects.length + ' Fächer · ' + (c.gs.length === 1 ? '1 Note' : c.gs.length + ' Noten') + '</div></div></div>' +
+    eventsBlock() +
     '<section class="stack"><div class="sh"><h2>Fächer</h2><button class="link" data-a="tab" data-v="subjects">Alle anzeigen</button></div><div class="card">' + c.subjects.map((s) => subjRow(s, c.stat[s.id], false)).join('') + '</div></section>' +
     '<section class="stack"><div class="sh"><h2>Zuletzt eingetragen</h2><button class="link" data-a="tab" data-v="grades">Alle Noten</button></div><div class="card">' +
     (recent.length ? recent.map((g) => gradeRow(g, data.subjects[g.s].name, TL[g.t] + ' · ' + dstr(g.d))).join('') : '<div class="empty">Noch keine Noten in ' + c.sem + '. Tippe auf + um die erste einzutragen.</div>') + '</div></section></div>';
@@ -437,7 +466,7 @@ function vSettings(c) {
     '<button class="row" style="min-height:52px" data-a="paste"><span class="name grow">Sicherung als Text einfügen</span>' + ico(I.right, 16) + '</button></div>' +
     (ui.importMsg ? '<div class="meta" role="status">' + esc(ui.importMsg) + '</div>' : '') +
     '<div class="meta">' + ('Deine Noten liegen nur auf diesem Gerät, niemand sonst kann sie sehen. Sie funktionieren auch offline. ' + (lastBackup() ? 'Letzte Sicherung: ' + dstr(isoLocal(new Date(lastBackup()))) + '.' : 'Noch keine Sicherung gespeichert.')) + '</div></section>' +
-    '<div class="meta" style="text-align:center">GRADELY · Version 2.0</div></div>';
+    '<div class="meta" style="text-align:center">GRADELY · Version 2.1</div></div>';
 }
 function vEdit(c) {
   const lk = c.subjects.filter((s) => s.type === 'LK').length;
@@ -492,11 +521,11 @@ function render() {
   const view = ui.tab + (ui.detail || '') + (ui.edit ? 'e' : '');
   if (view !== lastTab) { window.scrollTo(0, 0); lastTab = view; }
   const nav = [['home','Übersicht',I.home],['subjects','Fächer',I.book],['grades','Noten',I.list],['calc','Rechner',I.calc],['settings','Einstellungen',I.set]];
-  const fab = !ui.sheet && !ui.out && c.subjects.length && ['home','subjects','grades'].includes(ui.tab);
+  const fab = !ui.sheet && !ui.out && !ui.evOpen && c.subjects.length && ['home','subjects','grades'].includes(ui.tab);
   layer.innerHTML = '<nav aria-label="Hauptnavigation">' + nav.map(([id, l, d]) => '<button class="' + (ui.tab === id ? 'on' : '') + '" data-a="tab" data-v="' + id + '"' + (ui.tab === id ? ' aria-current="page"' : '') + '><span>' + ico(d, 22) + '</span>' + l + '</button>').join('') + '</nav>' +
     (fab ? '<button class="fab" data-a="openSheet" aria-label="Note eintragen">' + ico(I.plus, 26) + '</button>' : '') +
     (ui.toast ? '<div class="toast" role="status"><span>' + esc(ui.toast.text) + '</span>' + (ui.toast.undo ? '<button data-a="undo">Rückgängig</button>' : '') + '</div>' : '') +
-    (ui.sheet ? vSheet(c) : '') + (ui.out ? vOut() : '');
+    (ui.sheet ? vSheet(c) : '') + (ui.evOpen ? vEvent(c) : '') + (ui.out ? vOut() : '');
   if (ui.sheet && document.activeElement === document.body) { const b = layer.querySelector('.sheet .icon'); if (b) b.focus({ preventScroll: true }); }
 }
 
@@ -526,7 +555,7 @@ function importText(txt) {
     if (!j || j.app !== 'gradely') throw new Error('x');
     const d = fromPlain(j);
     const ns = Object.values(d.subjects), ng = Object.values(d.grades);
-    ns.forEach((s) => store.subject(s)); ng.forEach((g) => store.grade(g)); store.settings(d.settings);
+    ns.forEach((s) => store.subject(s)); ng.forEach((g) => store.grade(g)); Object.values(d.events).forEach((v) => store.event(v)); store.settings(d.settings);
     ui.importMsg = ''; flash(ns.length + ' Fächer und ' + ng.length + ' Noten geladen'); return true;
   } catch (err) { ui.importMsg = 'Das ist keine GRADELY-Sicherung.'; return false; }
 }
@@ -538,7 +567,7 @@ const A = {
   back: () => { ui.detail = null; },
   editGrade: (el) => { const g = data.grades[el.dataset.id]; if (!g) return; ui.editG = g.id; ui.sheet = true; ui.fSub = g.s; ui.fType = g.t; ui.fPts = g.p; ui.fDate = g.d; },
   openSheet: () => { ui.editG = null; ui.sheet = true; ui.fSub = ui.detail || (data.subjects[ui.fSub] ? ui.fSub : null); ui.fPts = null; ui.fDate = today(); },
-  closeSheet: () => { ui.sheet = false; ui.editG = null; },
+  closeSheet: () => { ui.sheet = false; ui.editG = null; ui.fromEvent = null; },
   fSub: (el) => { ui.fSub = el.dataset.v; },
   fType: (el) => { ui.fType = el.dataset.v; },
   fPts: (el) => { ui.fPts = Number(el.dataset.v); },
@@ -555,12 +584,14 @@ const A = {
     }
     const g = { id: newId(), s, t: ui.fType, p: ui.fPts, d: ui.fDate || today(), sem: data.settings.sem, at: Date.now() };
     store.grade(g); ui.sheet = false; ui.fSub = s; ui.fPts = null;
+    if (ui.fromEvent && data.events[ui.fromEvent]) store.dropEvent(ui.fromEvent); ui.fromEvent = null;
     flash(data.subjects[s].name + ' · ' + g.p + ' P gespeichert', { kind: 'grade', id: g.id });
   },
   undo: () => {
     const t = ui.toast && ui.toast.undo; if (!t) return; clearTimeout(toastTimer); ui.toast = null;
     if (t.kind === 'grade') store.dropGrade(t.id);
     else if (t.kind === 'delGrade') store.grade(t.g);
+    else if (t.kind === 'event') store.event(t.e);
     else if (t.kind === 'subj') { store.subject(t.s); t.grades.forEach((g) => store.grade(g)); }
   },
   delGrade: (el) => { const g = data.grades[el.dataset.id]; if (!g) return; ui.sheet = false; ui.editG = null; ui.fPts = null; store.dropGrade(g.id); flash('Note gelöscht', { kind: 'delGrade', g }); },
@@ -601,9 +632,18 @@ const A = {
     offerFile('gradely-noten-' + today() + '.csv', '\ufeff' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n'), 'Noten als CSV');
     return false;
   },
-  backup: () => { try { localStorage.setItem(LS + '.backup', String(Date.now())); } catch (e) {} offerFile('gradely-sicherung-' + today() + '.json', JSON.stringify({ app: 'gradely', version: 1, saved: today(), settings: data.settings, subjects: data.subjects, grades: data.grades }, null, 2), 'Sicherung'); return false; },
+  backup: () => { try { localStorage.setItem(LS + '.backup', String(Date.now())); } catch (e) {} offerFile('gradely-sicherung-' + today() + '.json', JSON.stringify({ app: 'gradely', version: 1, saved: today(), settings: data.settings, subjects: data.subjects, grades: data.grades, events: data.events }, null, 2), 'Sicherung'); return false; },
   import: () => { ui.importMsg = ''; $('#importFile').click(); return false; },
   closeOut: () => { ui.out = null; },
+  newEvent: () => { const d = new Date(); d.setDate(d.getDate() + 7); ui.editE = null; ui.ev = { s: (subjList()[0] || {}).id || '', t: 'K', d: isoLocal(d), note: '' }; ui.evOpen = true; },
+  editEvent: (el) => { const e = data.events[el.dataset.id]; if (!e) return; ui.editE = e.id; ui.ev = { s: e.s, t: e.t, d: e.d, note: e.note }; ui.evOpen = true; },
+  closeEvent: () => { ui.evOpen = false; ui.editE = null; },
+  evS: (el) => { ui.ev.s = el.dataset.v; },
+  evT: (el) => { ui.ev.t = el.dataset.v; },
+  saveEvent: () => { const n = $('#evN'); if (n) ui.ev.note = n.value.trim().slice(0, 80); const s = data.subjects[ui.ev.s] ? ui.ev.s : (subjList()[0] || {}).id; if (!s || !ui.ev.d) return;
+    const e = { id: ui.editE || newId(), s, t: ui.ev.t, d: ui.ev.d, note: ui.ev.note }; store.event(e); ui.evOpen = false; ui.editE = null; flash(data.subjects[s].name + ' · ' + TL[e.t] + ' am ' + dayLabel(e.d) + ' eingetragen'); },
+  delEvent: () => { const e = data.events[ui.editE]; if (!e) return; store.dropEvent(e.id); ui.evOpen = false; ui.editE = null; flash('Termin gelöscht', { kind: 'event', e }); },
+  gradeEvent: (el) => { const e = data.events[el.dataset.id]; if (!e) return; ui.editG = null; ui.fromEvent = e.id; ui.sheet = true; ui.fSub = e.s; ui.fType = e.t; ui.fPts = null; ui.fDate = e.d; },
   copyOut: async () => {
     const t = ui.out && ui.out.text; if (!t) return false;
     try { await navigator.clipboard.writeText(t); ui.out.msg = 'Kopiert.'; }
@@ -621,6 +661,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.c === 'fDate') { ui.fDate = el.value || today(); render(); }
+  else if (el.dataset.c === 'evD') { ui.ev.d = el.value; }
+  else if (el.dataset.c === 'evN') { ui.ev.note = el.value.trim().slice(0, 80); }
   else if (el.dataset.c === 'role') { const s = data.subjects[el.dataset.id]; if (s) store.subject(Object.assign({}, s, { role: el.value })); render(); }
   else if (el.dataset.c === 'exS' || el.dataset.c === 'exP') {
     const ex = (data.settings.exams || []).map((e) => Object.assign({}, e)), i = Number(el.dataset.i);
@@ -638,7 +680,7 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (ui.sheet || ui.out)) { ui.sheet = false; ui.editG = null; ui.out = null; render(); return; }
+  if (e.key === 'Escape' && (ui.sheet || ui.out || ui.evOpen)) { ui.sheet = false; ui.editG = null; ui.evOpen = false; ui.out = null; render(); return; }
   if (e.key !== 'Enter') return;
   if (e.target.dataset && e.target.dataset.c === 'rename') { e.preventDefault(); e.target.blur(); }
   if (e.target.id === 'newName') { e.preventDefault(); A.addSubj(); render(); const i = $('#newName'); if (i) i.focus(); }
