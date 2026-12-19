@@ -121,6 +121,9 @@ const TEND = ['6','5−','5','5+','4−','4','4+','3−','3','3+','2−','2','2+
 const SEMS = ['Q1.1','Q1.2','Q2.1','Q2.2'];
 const WEIGHTS = [[50,'1 : 1'],[60,'60 : 40'],[200 / 3,'2 : 1']];
 const NIV = { LK: 'eA', GK: 'gA' };
+const EXT = [['seA','Schriftlich eA'],['sgA','Schriftlich gA'],['m','Mündlich'],['p','Präsentation'],['bll','Bes. Lernleistung']];
+const written = (e) => e.type === 'seA' || e.type === 'sgA';
+const noteFromE = (E) => E < 300 ? null : Math.max(1, Math.floor((17 / 3 - E / 180) * 10 + 1e-9) / 10);
 const ROLES = [['kern','Kernfach'],['ges','Geschichte'],['nw','Naturwissenschaft'],['kunst','Kunst / Musik / DS'],['geo','Geographie / WiPo'],['rel','Religion / Philosophie'],['ps','Profilseminar'],['da','Dänisch'],['sport','Sport'],['x','Sonstiges']];
 const ROLE_IDS = ROLES.map(([r]) => r);
 const detectRole = (name) => { const n = name.toLowerCase();
@@ -141,7 +144,9 @@ const cleanSettings = (v) => ({
   weight: (WEIGHTS.find(([w]) => Math.abs(w - Number(v && v.weight)) < 0.01) || WEIGHTS[0])[0],
   lkDouble: v && 'lkDouble' in v ? !!v.lkDouble : true,
   pick: v && v.pick && typeof v.pick === 'object' ? Object.fromEntries(Object.entries(v.pick).filter(([k, x]) => /^[\w-]{1,40}\|Q[12]\.[12]$/.test(k) && (x === 'in' || x === 'out')).slice(0, 200)) : {},
-  exams: Array.isArray(v && v.exams) ? v.exams.slice(0, 5).map((e) => ({ s: String((e && e.s) || ''), p: e && e.p != null && Number(e.p) >= 0 && Number(e.p) <= 15 ? Math.round(Number(e.p)) : null })) : [],
+  exams: Array.isArray(v && v.exams) ? v.exams.slice(0, 5).map((e, i) => { const P = (x) => x != null && x !== '' && Number(x) >= 0 && Number(x) <= 15 ? Math.round(Number(x)) : null; e = e || {};
+    return { s: String(e.s || ''), p: P(e.p), z: P(e.z), type: EXT.some(([x]) => x === e.type) ? e.type : (i < 2 ? 'seA' : i === 2 ? 'sgA' : 'm'), d: /^\d{4}-\d{2}-\d{2}$/.test(e.d) ? e.d : '' }; }) : [],
+  abiZiel: Number(v && v.abiZiel) >= 1 && Number(v && v.abiZiel) <= 4 ? Math.round(Number(v.abiZiel) * 10) / 10 : 2,
   sem: SEMS.includes(v && v.sem) ? v.sem : 'Q1.1',
   theme: ['light','dark','auto'].includes(v && v.theme) ? v.theme : 'light'
 });
@@ -254,12 +259,14 @@ function abitur() {
   const EI = S ? Math.floor(P / S * 40 + 0.5 + 1e-9) : null;
   const under = chosen.filter((x) => x.r < 5).length, zeros = chosen.filter((x) => x.r === 0).length;
   const k = exams.length === 5 ? 4 : 5;
-  const ex = exams.map((e) => { const all = semAvgs(e.s).map(([, a]) => a).filter((a) => a != null); const q = all.length ? rnd(all.reduce((x, y) => x + y, 0) / all.length) : null; return Object.assign({}, e, { est: e.p == null, val: e.p != null ? e.p : q }); });
+  const ex = exams.map((e) => { const all = semAvgs(e.s).map(([, a]) => a).filter((a) => a != null); const q = all.length ? rnd(all.reduce((x, y) => x + y, 0) / all.length) : null;
+    const pf = e.p == null ? q : (written(e) && e.z != null ? (2 * e.p + e.z) / 3 : e.p);
+    return Object.assign({}, e, { est: e.p == null, val: pf, pts: pf == null ? null : Math.floor(pf * k + 0.5 + 1e-9) }); });
   const known = ex.length >= 4 && ex.every((e) => e.val != null);
-  const EII = known ? ex.reduce((t, e) => t + e.val * k, 0) : null;
+  const EII = known ? ex.reduce((t, e) => t + e.pts, 0) : null;
   const exUnder = ex.filter((e) => e.val != null && e.val < 5).length;
   const E = EI != null && EII != null ? EI + EII : null;
-  const note = E == null || E < 300 ? null : Math.max(1, Math.floor((17 / 3 - E / 180) * 10 + 1e-9) / 10);
+  const note = E == null ? null : noteFromE(E);
   const eaCount = subs.filter((s) => s.type === 'LK').length;
   const rawProj = chosen.length ? raw / chosen.length * 36 : null;
   return { inSet, mustKeys: forced, groupPick, extra, duty, n: chosen.length, raw, rawProj, EI, under, zeros, k, ex, EII, exUnder, E, note, eaCount, estimated: chosen.length < 36 || ex.some((e) => e.est) };
@@ -327,12 +334,15 @@ const dayLabel = (d) => { const [y, m, dd] = d.split('-').map(Number); return WD
 function eventsBlock() {
   const ev = Object.values(data.events).filter((e) => data.subjects[e.s]).sort((a, b) => a.d.localeCompare(b.d));
   const due = ev.filter((e) => dayDiff(e.d) < 0), next = ev.filter((e) => dayDiff(e.d) >= 0).slice(0, 5);
+  const abi = (data.settings.exams || []).filter((e) => e.d && data.subjects[e.s] && e.p == null && dayDiff(e.d) >= -14).sort((a, b) => a.d.localeCompare(b.d));
+  const abiRow = (e) => { const x = dayDiff(e.d), soon = x >= 0 && x <= 7;
+    return '<button class="row" style="padding:8px 14px" data-a="goAbi"><div class="num" style="width:44px;flex:none;text-align:center;line-height:1.15"><div class="small" style="color:' + (soon ? 'var(--warn)' : 'var(--mute)') + ';font-weight:600">' + dayLabel(e.d).slice(0, 2) + '</div><div style="font-weight:700">' + dayLabel(e.d).slice(3, 9) + '</div></div><div class="grow"><div class="name">Abitur · ' + esc(data.subjects[e.s].name) + '</div><div class="meta"' + (soon ? ' style="color:var(--warn);font-weight:600"' : '') + '>' + (EXT.find(([v]) => v === e.type) || ['', ''])[1] + ' · ' + (x < 0 ? 'Ergebnis eintragen' : whenText(e.d)) + '</div></div>' + ico(I.right, 16) + '</button>'; };
   const row = (e) => { const x = dayDiff(e.d), past = x < 0, soon = x >= 0 && x <= 3;
     return '<div class="row" style="padding:8px 6px 8px 14px"><div class="num" style="width:44px;flex:none;text-align:center;line-height:1.15"><div class="small" style="color:' + (soon ? 'var(--warn)' : 'var(--mute)') + ';font-weight:600">' + dayLabel(e.d).slice(0, 2) + '</div><div style="font-weight:700">' + dayLabel(e.d).slice(3, 9) + '</div></div>' +
       '<button class="grow" style="text-align:left;min-height:44px" data-a="editEvent" data-id="' + esc(e.id) + '" aria-label="Termin bearbeiten: ' + esc(data.subjects[e.s].name) + ' ' + TL[e.t] + ' ' + dayLabel(e.d) + '"><div class="name">' + esc(data.subjects[e.s].name) + ' · ' + TL[e.t] + '</div><div class="meta"' + (soon ? ' style="color:var(--warn);font-weight:600"' : '') + '>' + whenText(e.d) + (e.note ? ' · ' + esc(e.note) : '') + '</div></button>' +
       (past ? '<button class="chip on" style="min-height:40px;border-radius:10px;padding:0 12px" data-a="gradeEvent" data-id="' + esc(e.id) + '">Note eintragen</button>' : '') + '</div>'; };
   return '<section class="stack"><div class="sh"><h2>Termine</h2><button class="link" data-a="newEvent">+ Termin</button></div>' +
-    (due.length || next.length ? '<div class="card">' + due.concat(next).map(row).join('') + '</div>' : '<div class="card"><button class="row" data-a="newEvent" style="min-height:52px;color:var(--mute)">Klausur oder Test eintragen, um rechtzeitig daran zu denken</button></div>') + '</section>';
+    (due.length || next.length || abi.length ? '<div class="card">' + abi.map(abiRow).join('') + due.concat(next).map(row).join('') + '</div>' : '<div class="card"><button class="row" data-a="newEvent" style="min-height:52px;color:var(--mute)">Klausur oder Test eintragen, um rechtzeitig daran zu denken</button></div>') + '</section>';
 }
 function vEvent(c) {
   const ed = ui.editE && data.events[ui.editE], f = ui.ev, fs = data.subjects[f.s] ? f.s : (c.subjects[0] && c.subjects[0].id);
@@ -424,10 +434,45 @@ function vAbi(c) {
   const line = (cond, text) => '<div style="display:flex;gap:10px;align-items:baseline">' + ok(cond) + '<span>' + text + '</span></div>';
   const opts = (sel) => '<option value="">Fach wählen</option>' + c.subjects.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.name) + ' (' + NIV[s.type] + ')</option>').join('');
   const pts = (e) => '<option value=""' + (e.p == null ? ' selected' : '') + '>' + (e.val == null || !e.est ? 'offen' : 'geschätzt: ' + e.val + ' P') + '</option>' + Array.from({ length: 16 }, (_, i) => 15 - i).map((p) => '<option value="' + p + '"' + (e.p === p ? ' selected' : '') + '>' + p + ' Punkte</option>').join('');
-  const allEx = (data.settings.exams || []).map((e, i) => { const m = a.ex.find((x) => x.i === i); return m || Object.assign({ i, est: true, val: null }, e); });
-  const exRows = allEx.map((e, i) => '<div style="display:flex;gap:8px;align-items:center"><span class="small" style="width:18px;flex:none">' + (i + 1) + '.</span><label class="sr" for="exS' + i + '">Prüfungsfach ' + (i + 1) + '</label><select id="exS' + i + '" class="field" style="flex:1.3" data-c="exS" data-i="' + i + '">' + opts(e.s) + '</select><label class="sr" for="exP' + i + '">Prüfungsergebnis ' + (i + 1) + '</label><select id="exP' + i + '" class="field num" style="flex:1" data-c="exP" data-i="' + i + '">' + pts(e) + '</select><button class="icon" style="width:40px" data-a="exDel" data-v="' + i + '" aria-label="Prüfungsfach ' + (i + 1) + ' entfernen">' + ico(I.x, 18) + '</button></div>').join('');
+  const allEx = (data.settings.exams || []).map((e, i) => { const m = a.ex.find((x) => x.i === i); return m || Object.assign({ i, est: true, val: null, pts: null }, e); });
+  const sel = (id, c, i, label, inner, extra) => '<label class="sr" for="' + id + '">' + label + '</label><select id="' + id + '" class="field" style="' + (extra || '') + '" data-c="' + c + '" data-i="' + i + '">' + inner + '</select>';
+  const exRows = allEx.map((e, i) => {
+    const sname = data.subjects[e.s] ? data.subjects[e.s].name : 'Prüfungsfach';
+    const res = '<option value=""' + (e.p == null ? ' selected' : '') + '>' + (e.est && e.val != null ? 'Ergebnis offen (geschätzt ' + Math.round(e.val) + ' P)' : 'Ergebnis offen') + '</option>' + Array.from({ length: 16 }, (_, j) => 15 - j).map((p) => '<option value="' + p + '"' + (e.p === p ? ' selected' : '') + '>Ergebnis: ' + p + ' Punkte</option>').join('');
+    const zus = '<option value=""' + (e.z == null ? ' selected' : '') + '>Keine Zusatzprüfung</option>' + Array.from({ length: 16 }, (_, j) => 15 - j).map((p) => '<option value="' + p + '"' + (e.z === p ? ' selected' : '') + '>Zusatzprüfung: ' + p + ' P</option>').join('');
+    const dd = e.d ? dayDiff(e.d) : null;
+    return '<div class="stack" style="gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)">' +
+      '<div style="display:flex;gap:8px;align-items:center"><span style="width:22px;height:22px;flex:none;border-radius:11px;background:var(--soft);color:var(--acc);display:grid;place-items:center;font-size:12px;font-weight:700">' + (i + 1) + '</span>' +
+      sel('exS' + i, 'exS', i, 'Fach der ' + (i + 1) + '. Prüfung', '<option value="">Fach wählen</option>' + c.subjects.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === e.s ? ' selected' : '') + '>' + esc(s.name) + ' (' + NIV[s.type] + ')</option>').join(''), 'flex:1;background:var(--card)') +
+      '<button class="icon" style="width:40px" data-a="exDel" data-v="' + i + '" aria-label="' + (i + 1) + '. Prüfung entfernen">' + ico(I.x, 18) + '</button></div>' +
+      '<div class="two" style="gap:8px">' + sel('exT' + i, 'exT', i, 'Art der Prüfung in ' + esc(sname), EXT.map(([v, l]) => '<option value="' + v + '"' + (e.type === v ? ' selected' : '') + '>' + l + '</option>').join(''), 'background:var(--card)') +
+      '<div><label class="sr" for="exD' + i + '">Prüfungsdatum ' + esc(sname) + '</label><input id="exD' + i + '" type="date" class="field" style="background:var(--card);font-size:15px;padding:0 8px" value="' + esc(e.d || '') + '" data-c="exD" data-i="' + i + '"></div></div>' +
+      sel('exP' + i, 'exP', i, 'Ergebnis in ' + esc(sname), res, 'background:var(--card)') +
+      (written(e) && e.p != null ? sel('exZ' + i, 'exZ', i, 'Mündliche Zusatzprüfung in ' + esc(sname), zus, 'background:var(--card)') : '') +
+      '<div class="small num">' + (e.pts == null ? (e.d && dd >= 0 ? 'Prüfung ' + whenText(e.d) + ' (' + dayLabel(e.d) + ')' : 'Noch kein Ergebnis') :
+        (e.est ? 'Geschätzt: ' : 'Zählt: ') + (written(e) && e.z != null && e.p != null ? '(2 × ' + e.p + ' + ' + e.z + ') ÷ 3 = ' + fmt(e.val, 2) + ' → ' : fmt(e.val, 0) + ' P → ') + e.pts + ' Punkte (×' + a.k + ')' + (e.d && dd >= 0 && e.p == null ? ' · Prüfung ' + whenText(e.d) : '')) + '</div></div>';
+  }).join('');
+  // Ziel-Rechner
+  const target = data.settings.abiZiel || 2;
+  let goal = '';
+  if (a.EI != null && a.ex.length >= 4) {
+    let Emin = 900; for (let E = 300; E <= 900; E++) { if (noteFromE(E) <= target + 1e-9) { Emin = E; break; } }
+    const done = a.ex.filter((e) => !e.est), open = a.ex.filter((e) => e.est);
+    const doneSum = done.reduce((t, e) => t + e.pts, 0), needII = Math.max(100, Emin - a.EI);
+    let head, sub, col = 'var(--acc)';
+    if (!open.length) { const ok2 = a.E != null && a.E >= Emin; head = ok2 ? 'Ziel erreicht' : 'Ziel knapp verfehlt'; col = ok2 ? 'var(--acc)' : 'var(--warn)'; sub = 'Alle Prüfungen sind eingetragen: ' + (a.E || 0) + ' Punkte, Note ' + (a.note == null ? '–' : fmt(a.note)) + '.'; }
+    else { const per = (needII - doneSum) / (a.k * open.length);
+      if (per <= 0) { head = 'Schon sicher'; sub = 'Mit deinem Block I und den fertigen Prüfungen reicht es für ' + fmt(target) + ' – sogar mit 0 Punkten. Mindestens 100 Punkte in Block II brauchst du trotzdem zum Bestehen.'; }
+      else if (per > 15) { head = 'Nicht erreichbar'; col = 'var(--warn)'; sub = 'Dafür bräuchtest du ' + fmt(per) + ' Punkte im Schnitt – mehr als 15. Mit lauter 15ern in den offenen Prüfungen kämst du auf Note ' + fmt(noteFromE(a.EI + doneSum + open.length * 15 * a.k) || 4) + '.'; }
+      else { const need = Math.ceil(per * 10 - 1e-9) / 10; head = 'Im Schnitt ' + fmt(need) + ' Punkte'; sub = 'in ' + (open.length === 1 ? 'deiner offenen Prüfung' : 'deinen ' + open.length + ' offenen Prüfungen') + ' für Note ' + fmt(target) + ' (' + Emin + ' Gesamtpunkte: Block I ' + a.EI + (a.n < 36 ? ' hochgerechnet' : '') + ' + Block II ' + needII + ').'; }
+    }
+    goal = '<section class="stack"><h2>Ziel-Rechner</h2><div class="card pad stack" style="gap:12px"><div class="sh"><span class="lbl">Wunsch-Abischnitt</span><div style="display:flex;align-items:center;gap:10px"><button class="btn2" style="width:44px;height:44px;padding:0;display:grid;place-items:center" data-a="zielDown" aria-label="Besserer Schnitt">' + ico(I.minus) + '</button><span class="num" style="font-size:24px;font-weight:700;min-width:44px;text-align:center">' + fmt(target) + '</span><button class="btn2" style="width:44px;height:44px;padding:0;display:grid;place-items:center" data-a="zielUp" aria-label="Schwächerer Schnitt">' + ico(I.plus) + '</button></div></div>' +
+      '<div aria-live="polite"><div class="res num" style="color:' + col + '">' + head + '</div><div class="meta" style="font-size:14px">' + sub + '</div></div></div></section>';
+  }
+  const passed = a.n >= 36 && !a.ex.some((e) => e.est) && a.E != null && a.E >= 300 && a.under <= 7 && a.zeros === 0 && a.EI >= 200 && a.EII >= 100 && a.exUnder <= 2;
   const info = a.E == null ? (a.ex.length < 4 ? 'Wähle unten mindestens 4 Prüfungsfächer.' : 'Trage zuerst Noten ein.') : a.E < 300 ? 'Unter 300 Punkten wäre das Abitur nicht bestanden.' : a.estimated ? 'Hochgerechnet aus ' + a.n + ' von 36 Halbjahresergebnissen' + (a.ex.some((e) => e.est) ? ' und geschätzten Prüfungen (dein Schnitt im Fach)' : '') + '.' : 'Alle 36 Halbjahresergebnisse und Prüfungen eingetragen.';
-  return '<div class="card pad stack" style="gap:6px"><div class="meta" style="font-weight:500">' + (a.estimated ? 'Prognose Abiturnote' : 'Abiturnote') + '</div><div class="num" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1.05">' + (a.note != null ? fmt(a.note) : '–') + '</span><span class="meta" style="font-size:15px;font-weight:600">' + (a.E == null ? 'noch nicht berechenbar' : a.E + ' von 900 Punkten') + '</span></div><div class="meta">' + info + '</div></div>' +
+  return '<div class="card pad stack" style="gap:6px"><div class="meta" style="font-weight:500">' + (a.estimated ? 'Prognose Abiturnote' : passed ? 'Abiturnote · bestanden' : 'Abiturnote · Bedingungen prüfen') + '</div><div class="num" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1.05">' + (a.note != null ? fmt(a.note) : '–') + '</span><span class="meta" style="font-size:15px;font-weight:600">' + (a.E == null ? 'noch nicht berechenbar' : a.E + ' von 900 Punkten') + '</span></div><div class="meta">' + info + '</div></div>' +
+    goal +
     '<section class="stack"><div class="sh"><h2>Block I · Q-Phase</h2><span class="num" style="font-weight:700">' + (a.EI == null ? '–' : a.EI) + ' / 600</span></div><div class="card pad stack" style="gap:8px;font-size:14px">' +
     line(a.eaCount === 2, a.eaCount + ' Fächer auf erhöhtem Niveau, zählen doppelt (nötig: 2)') +
     line(a.n >= 36, a.n + ' von 36 Halbjahresergebnissen eingebracht') +
@@ -444,7 +489,7 @@ function vAbi(c) {
     (exRows || '<div class="meta">Noch keine Prüfungsfächer gewählt.</div>') +
     (allEx.length < 5 ? '<button class="btn2" data-a="exAdd">' + (allEx.length < 4 ? 'Prüfungsfach hinzufügen' : '5. Prüfungsfach hinzufügen (optional)') + '</button>' : '') +
     '<div class="stack" style="gap:8px;font-size:14px;border-top:1px solid var(--line);padding-top:10px">' +
-    line(a.ex.length >= 4, a.ex.length + ' Prüfungen, jede zählt ×' + a.k) +
+    line(a.ex.length >= 4, a.ex.length + ' Prüfungen, jede zählt ×' + a.k + '; mit Zusatzprüfung zählt die schriftliche Note doppelt, die mündliche einfach') +
     line(a.exUnder <= 2, a.exUnder + ' Prüfungen unter 5 Punkten (höchstens 2)') +
     line(a.EII != null && a.EII >= 100, 'Mindestens 100 Punkte in Block II') + '</div></div></section>' +
     '<div class="meta">Nach der Oberstufenverordnung (OAPVO) Schleswig-Holstein ab 1. August 2025: Block I = Punkte der 36 Ergebnisse ÷ 44 × 40 (eA doppelt), Block II = Prüfungspunkte × 5, bei fünf Prüfungen × 4, Note nach der bundesweiten Tabelle. Wer 2025/26 schon in Q2 war, wird noch ohne Doppelwertung berechnet. Alles ohne Gewähr, maßgeblich ist deine Schule.</div>';
@@ -485,7 +530,7 @@ function vSettings(c) {
     '<button class="row" style="min-height:52px" data-a="paste"><span class="name grow">Sicherung als Text einfügen</span>' + ico(I.right, 16) + '</button></div>' +
     (ui.importMsg ? '<div class="meta" role="status">' + esc(ui.importMsg) + '</div>' : '') +
     '<div class="meta">' + ('Deine Noten liegen nur auf diesem Gerät, niemand sonst kann sie sehen. Sie funktionieren auch offline. ' + (lastBackup() ? 'Letzte Sicherung: ' + dstr(isoLocal(new Date(lastBackup()))) + '.' : 'Noch keine Sicherung gespeichert.')) + '</div></section>' +
-    '<div class="meta" style="text-align:center">GRADELY · Version 2.2</div></div>';
+    '<div class="meta" style="text-align:center">GRADELY · Version 2.3</div></div>';
 }
 function vEdit(c) {
   const lk = c.subjects.filter((s) => s.type === 'LK').length;
@@ -619,7 +664,9 @@ const A = {
   calcView: (el) => { ui.calcView = el.dataset.v; },
   pick: (el) => { const k = el.dataset.v, p = Object.assign({}, data.settings.pick || {}); p[k] = p[k] === 'in' ? 'out' : p[k] === 'out' ? undefined : 'in'; if (!p[k]) delete p[k]; store.settings({ pick: p }); },
   pickReset: () => { store.settings({ pick: {} }); },
-  exAdd: () => { const ex = (data.settings.exams || []).slice(); if (ex.length >= 5) return; const used = new Set(ex.map((e) => e.s)); const next = subjList().find((s) => !used.has(s.id)); ex.push({ s: next ? next.id : '', p: null }); store.settings({ exams: ex }); },
+  exAdd: () => { const ex = (data.settings.exams || []).slice(); if (ex.length >= 5) return; const used = new Set(ex.map((e) => e.s)); const next = subjList().find((s) => !used.has(s.id)); ex.push({ s: next ? next.id : '', p: null, z: null, d: '', type: ex.length < 2 ? 'seA' : ex.length === 2 ? 'sgA' : 'm' }); store.settings({ exams: ex }); },
+  zielDown: () => { store.settings({ abiZiel: Math.max(1, Math.round((data.settings.abiZiel - 0.1) * 10) / 10) }); },
+  zielUp: () => { store.settings({ abiZiel: Math.min(4, Math.round((data.settings.abiZiel + 0.1) * 10) / 10) }); },
   exDel: (el) => { const ex = (data.settings.exams || []).slice(); ex.splice(Number(el.dataset.v), 1); store.settings({ exams: ex }); },
   cSub: (el) => { ui.cSub = el.dataset.v; },
   cType: (el) => { ui.cType = el.dataset.v; },
@@ -654,6 +701,7 @@ const A = {
   backup: () => { try { localStorage.setItem(LS + '.backup', String(Date.now())); } catch (e) {} offerFile('gradely-sicherung-' + today() + '.json', JSON.stringify({ app: 'gradely', version: 1, saved: today(), settings: data.settings, subjects: data.subjects, grades: data.grades, events: data.events }, null, 2), 'Sicherung'); return false; },
   import: () => { ui.importMsg = ''; $('#importFile').click(); return false; },
   closeOut: () => { ui.out = null; },
+  goAbi: () => { ui.tab = 'calc'; ui.calcView = 'abi'; ui.detail = null; ui.edit = false; },
   newEvent: () => { const d = new Date(); d.setDate(d.getDate() + 7); ui.editE = null; ui.ev = { s: (subjList()[0] || {}).id || '', t: 'K', d: isoLocal(d), note: '' }; ui.evOpen = true; },
   editEvent: (el) => { const e = data.events[el.dataset.id]; if (!e) return; ui.editE = e.id; ui.ev = { s: e.s, t: e.t, d: e.d, note: e.note }; ui.evOpen = true; },
   closeEvent: () => { ui.evOpen = false; ui.editE = null; },
@@ -683,10 +731,11 @@ document.addEventListener('change', (e) => {
   else if (el.dataset.c === 'evD') { ui.ev.d = el.value; }
   else if (el.dataset.c === 'evN') { ui.ev.note = el.value.trim().slice(0, 80); }
   else if (el.dataset.c === 'role') { const s = data.subjects[el.dataset.id]; if (s) store.subject(Object.assign({}, s, { role: el.value })); render(); }
-  else if (el.dataset.c === 'exS' || el.dataset.c === 'exP') {
-    const ex = (data.settings.exams || []).map((e) => Object.assign({}, e)), i = Number(el.dataset.i);
+  else if (['exS','exP','exT','exD','exZ'].includes(el.dataset.c)) {
+    const ex = (data.settings.exams || []).map((e) => Object.assign({}, e)), i = Number(el.dataset.i), v = el.value, c2 = el.dataset.c;
     if (!ex[i]) return;
-    if (el.dataset.c === 'exS') ex[i].s = el.value; else ex[i].p = el.value === '' ? null : Number(el.value);
+    if (c2 === 'exS') ex[i].s = v; else if (c2 === 'exT') { ex[i].type = v; if (!written(ex[i])) ex[i].z = null; } else if (c2 === 'exD') ex[i].d = v;
+    else if (c2 === 'exZ') ex[i].z = v === '' ? null : Number(v); else { ex[i].p = v === '' ? null : Number(v); if (ex[i].p == null) ex[i].z = null; }
     store.settings({ exams: ex }); render();
   }
   else if (el.dataset.c === 'rename') {
