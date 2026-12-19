@@ -618,8 +618,14 @@ function importText(txt) {
     const j = JSON.parse(txt);
     if (!j || j.app !== 'gradely') throw new Error('x');
     const d = fromPlain(j);
-    const ns = Object.values(d.subjects), ng = Object.values(d.grades);
-    ns.forEach((s) => store.subject(s)); ng.forEach((g) => store.grade(g)); Object.values(d.events).forEach((v) => store.event(v)); store.settings(d.settings);
+    // same subject name already here? reuse it instead of creating a duplicate
+    const map = {}, have = subjList();
+    Object.values(d.subjects).forEach((s) => { const m = have.find((x) => x.name.toLowerCase() === s.name.toLowerCase()); if (m && m.id !== s.id) map[s.id] = m.id; });
+    const fix = (id) => map[id] || id;
+    const ns = Object.values(d.subjects).filter((s) => !map[s.id]), ng = Object.values(d.grades).map((g) => Object.assign({}, g, { s: fix(g.s) }));
+    ns.forEach((s) => store.subject(s)); ng.forEach((g) => store.grade(g)); Object.values(d.events).forEach((v) => store.event(Object.assign({}, v, { s: fix(v.s) })));
+    const st = Object.assign({}, d.settings);
+    if (j.settings) { st.exams = d.settings.exams.length ? d.settings.exams.map((e) => Object.assign({}, e, { s: fix(e.s) })) : data.settings.exams; const pk = {}; Object.entries(d.settings.pick || {}).forEach(([k, v]) => { const [sid, sem] = k.split('|'); pk[fix(sid) + '|' + sem] = v; }); st.pick = Object.assign({}, data.settings.pick, pk); store.settings(st); }
     ui.importMsg = ''; flash(ns.length + ' Fächer und ' + ng.length + ' Noten geladen'); return true;
   } catch (err) { ui.importMsg = 'Das ist keine GRADELY-Sicherung.'; return false; }
 }
