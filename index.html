@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GRADELY</title>
+<meta name="description" content="Notenverwaltung für die Oberstufe: Punkte 0–15, Fächerschnitte, Q-Phase und Abiturrechner für Schleswig-Holstein.">
+<meta name="theme-color" content="#15803D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F5F7F5,#0D1210);--card:light-dark(#FFFFFF,#161D19);--ink:light-dark(#16201A,#ECF1ED);--mute:light-dark(#56625B,#9DA9A2);--line:light-dark(#E2E7E3,#26312B);--acc:light-dark(#15803D,#43CC7C);--soft:light-dark(#E4F2E9,#17321F);--on:light-dark(#FFFFFF,#06140B);--chip:light-dark(#EDF1EE,#212A25);--dim:light-dark(rgba(16,24,20,.42),rgba(0,0,0,.62));--warn:light-dark(#B4410C,#F4A06B)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;transition:transform .12s ease,background-color .15s ease}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:560px;margin:0 auto;padding:22px 16px 128px}
+.v{display:flex;flex-direction:column;gap:18px;animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}}
+@keyframes up{from{transform:translateY(100%)}}
+h1{margin:0;font-size:28px;line-height:1.15;letter-spacing:-.02em}
+h2{margin:0;font-size:17px}
+.lbl{margin:0;font-size:13px;font-weight:600;color:var(--mute)}
+.sub{font-size:14px;color:var(--mute);margin-top:2px}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:12px;font-weight:700;color:var(--acc)}
+.pill{min-height:40px;padding:0 14px;border-radius:20px;background:var(--soft);color:var(--acc);font-size:14px;font-weight:600;white-space:nowrap}
+.link{min-height:40px;color:var(--acc);font-size:14px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.pad{padding:16px}
+.stack{display:flex;flex-direction:column;gap:8px}
+.row{width:100%;display:flex;align-items:center;gap:12px;padding:11px 14px;text-align:left}
+.card>.row+.row,.card>.row+div,.card>div+.row{border-top:1px solid var(--line)}
+.grow{flex:1}
+.name{font-weight:600}
+.small{font-size:12px;color:var(--mute)}
+.meta{font-size:13px;color:var(--mute)}
+.badge{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--chip);color:var(--mute)}
+.badge.lk{background:var(--soft);color:var(--acc)}
+.track{height:4px;border-radius:2px;background:var(--chip);overflow:hidden}
+.track i{display:block;height:100%;border-radius:2px}
+.big{font-size:20px;font-weight:700;line-height:1.2}
+.gb{width:40px;height:40px;flex:none;border-radius:10px;background:var(--chip);display:grid;place-items:center;font-weight:700;font-size:16px;position:relative}
+.gb i{position:absolute;bottom:5px;left:13px;width:14px;height:3px;border-radius:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;white-space:nowrap;flex:none;font-size:14px;font-weight:600;background:var(--chip)}
+.chip.on{background:var(--acc);color:var(--on)}
+.seg{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:4px;padding:4px;border-radius:12px;background:var(--chip)}
+.seg button{min-height:40px;border-radius:9px;font-size:14px;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.grid8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.pt{height:44px;border-radius:10px;font-size:17px;font-weight:600;background:var(--chip)}
+.pt.on{background:var(--acc);color:var(--on)}
+.btn{min-height:48px;border-radius:14px;font-size:16px;font-weight:700;background:var(--acc);color:var(--on);padding:0 18px}
+.btn:disabled{background:var(--chip);color:var(--mute);cursor:default}
+.btn2{min-height:44px;border-radius:12px;font-size:15px;font-weight:600;background:var(--chip);padding:0 14px}
+.icon{width:44px;height:44px;flex:none;border-radius:10px;display:grid;place-items:center;color:var(--mute)}
+.field{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.field:focus{outline:none;border-color:var(--acc)}
+select.field{padding:0 8px}
+.ren{display:block;width:100%;height:34px;margin-left:-8px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;font-size:16px;font-weight:600}
+.ren:focus{outline:none;border-color:var(--acc);background:var(--bg)}
+.sw{width:44px;height:26px;flex:none;border-radius:13px;background:var(--line);position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .2s}
+[aria-checked=true] .sw{background:var(--acc)}[aria-checked=true] .sw::after{left:21px}
+.back{align-self:flex-start;min-height:40px;display:flex;align-items:center;gap:2px;margin:-8px 0 0 -6px;color:var(--acc);font-weight:600}
+.note{padding:12px 14px;border-radius:12px;background:var(--soft);font-size:14px}
+.err{font-size:13px;font-weight:600;color:var(--warn)}
+.empty{padding:20px 14px;color:var(--mute);font-size:14px}
+.res{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.scale div{border-radius:8px;background:var(--bg);padding:6px 0;text-align:center}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--bg);border-radius:12px;padding:10px 12px}
+nav{position:fixed;z-index:5;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px max(6px,calc(50% - 280px)) calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--mute);font-size:11px;font-weight:500;min-height:52px;justify-content:center}
+nav button span{width:52px;height:30px;border-radius:15px;display:grid;place-items:center}
+nav button.on{color:var(--acc);font-weight:700}nav button.on span{background:var(--soft)}
+.fab{position:fixed;z-index:6;right:max(16px,calc(50% - 264px));bottom:calc(92px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;background:var(--acc);color:var(--on);display:grid;place-items:center;box-shadow:0 6px 16px rgba(21,128,61,.28)}
+.toast{position:fixed;z-index:7;left:max(16px,calc(50% - 264px));right:max(88px,calc(50% - 192px));bottom:calc(94px + env(safe-area-inset-bottom));min-height:52px;border-radius:14px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px 0 14px;font-size:14px;font-weight:500;animation:fade .18s ease-out}
+.toast button{min-height:40px;padding:0 10px;border-radius:10px;font-weight:700}
+.ov{position:fixed;z-index:20;inset:0;display:flex;flex-direction:column;justify-content:flex-end}
+.ov>.dim{position:absolute;inset:0;background:var(--dim)}
+.sheet{position:relative;width:100%;max-width:560px;margin:0 auto;max-height:94vh;overflow-y:auto;background:var(--card);border-radius:22px 22px 0 0;padding:10px 16px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px;animation:up .26s cubic-bezier(.2,.8,.2,1)}
+.grip{width:36px;height:4px;border-radius:2px;background:var(--line);align-self:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+textarea.out{width:100%;min-height:200px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font:13px/1.4 ui-monospace,Menlo,monospace}
+</style>
+
+<main id="app"><div class="v"><div class="brand">GRADELY</div><h1>Lädt …</h1><div class="sub">Deine Fächer und Noten werden geladen.</div></div></main>
+<div id="layer"></div>
+<input id="importFile" type="file" accept=".json,application/json" class="sr" tabindex="-1" aria-hidden="true">
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const app = $('#app'), layer = $('#layer');
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
+const isoLocal = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => isoLocal(new Date());
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return isoLocal(d); };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const TL = { K: 'Klausur', T: 'Test', M: 'Mündlich' };
+const TLONG = { K: 'Klausur', T: 'Test', M: 'Mündliche Leistung' };
+const TEND = ['6','5−','5','5+','4−','4','4+','3−','3','3+','2−','2','2+','1−','1','1+'];
+const SEMS = ['Q1.1','Q1.2','Q2.1','Q2.2'];
+const WEIGHTS = [[50,'1 : 1'],[60,'60 : 40'],[200 / 3,'2 : 1']];
+const NIV = { LK: 'eA', GK: 'gA' };
+const ROLES = [['kern','Kernfach'],['ges','Geschichte'],['nw','Naturwissenschaft'],['kunst','Kunst / Musik / DS'],['geo','Geographie / WiPo'],['rel','Religion / Philosophie'],['ps','Profilseminar'],['da','Dänisch'],['sport','Sport'],['x','Sonstiges']];
+const ROLE_IDS = ROLES.map(([r]) => r);
+const detectRole = (name) => { const n = name.toLowerCase();
+  if (/deutsch|englisch|mathe/.test(n)) return 'kern'; if (/geschichte/.test(n)) return 'ges'; if (/bio|chemie|physik/.test(n)) return 'nw';
+  if (/kunst|musik|darstell|^ds$/.test(n)) return 'kunst'; if (/geogra|erdkunde|wipo|wirtschaft|politik/.test(n)) return 'geo'; if (/relig|philos/.test(n)) return 'rel';
+  if (/profilsem/.test(n)) return 'ps'; if (/dänisch|daenisch/.test(n)) return 'da'; if (/sport/.test(n)) return 'sport'; return 'x'; };
+const roleOf = (s) => ROLE_IDS.includes(s.role) ? s.role : detectRole(s.name);
+const roleName = (r) => (ROLES.find(([x]) => x === r) || ['', 'Sonstiges'])[1];
+const DEFAULTS = [['Deutsch','GK'],['Mathematik','LK'],['Englisch','GK'],['Biologie','LK'],['Chemie','GK'],['Geschichte','GK'],['WiPo','GK'],['Religion','GK'],['Kunst','GK'],['Sport','GK'],['Profilseminar','GK']];
+const LS = 'gradely.v1';
+
+/* ---------- data + storage ---------- */
+let data = { subjects: {}, grades: {}, settings: { weight: 50, lkDouble: true, sem: 'Q1.1', theme: 'light', exams: [], pick: {} } };
+let mode = 'local', loaded = false, loadNote = '', saveNote = '', col = null, localCopy = null;
+let ui = { tab: 'home', calcView: 'next', subView: 'sem', editG: null, detail: null, edit: false, editFrom: 'settings', sheet: false, fSub: null, fType: 'K', fPts: null, fDate: today(), filter: 'all', cSub: null, cTarget: 9, cType: 'K', addErr: '', newName: '', newType: 'GK', toast: null, out: null };
+
+const cleanSettings = (v) => ({
+  weight: (WEIGHTS.find(([w]) => Math.abs(w - Number(v && v.weight)) < 0.01) || WEIGHTS[0])[0],
+  lkDouble: v && 'lkDouble' in v ? !!v.lkDouble : true,
+  pick: v && v.pick && typeof v.pick === 'object' ? Object.fromEntries(Object.entries(v.pick).filter(([k, x]) => /^[\w-]{1,40}\|Q[12]\.[12]$/.test(k) && (x === 'in' || x === 'out')).slice(0, 200)) : {},
+  exams: Array.isArray(v && v.exams) ? v.exams.slice(0, 5).map((e) => ({ s: String((e && e.s) || ''), p: e && e.p != null && Number(e.p) >= 0 && Number(e.p) <= 15 ? Math.round(Number(e.p)) : null })) : [],
+  sem: SEMS.includes(v && v.sem) ? v.sem : 'Q1.1',
+  theme: ['light','dark','auto'].includes(v && v.theme) ? v.theme : 'light'
+});
+const cleanSubject = (id, v) => v && typeof v.name === 'string' && v.name.trim() ? { id, name: v.name.trim().slice(0, 40), type: v.type === 'LK' ? 'LK' : 'GK', order: Number(v.order) || 0, role: ROLE_IDS.includes(v.role) ? v.role : null } : null;
+const cleanGrade = (id, v) => {
+  if (!v) return null;
+  const p = Math.round(Number(v.p));
+  if (!(p >= 0 && p <= 15) || !['K','T','M'].includes(v.t) || typeof v.s !== 'string') return null;
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(v.d) ? v.d : today();
+  return { id, s: v.s, t: v.t, p, d, sem: SEMS.includes(v.sem) ? v.sem : 'Q1.1', at: Number(v.at) || 0 };
+};
+const readLocal = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
+const writeLocal = () => { try { localStorage.setItem(LS, JSON.stringify(data)); } catch (e) { saveNote = 'Speichern auf diesem Gerät ist hier nicht möglich.'; } };
+const fromPlain = (j) => {
+  const out = { subjects: {}, grades: {}, settings: cleanSettings(j && j.settings) };
+  Object.values((j && j.subjects) || {}).forEach((s) => { const c = cleanSubject(String(s.id), s); if (c) out.subjects[c.id] = c; });
+  Object.values((j && j.grades) || {}).forEach((g) => { const c = cleanGrade(String(g.id), g); if (c) out.grades[c.id] = c; });
+  return out;
+};
+
+const chains = {};
+function persist(docId, body) {
+  if (mode !== 'db') { writeLocal(); return; }
+  chains[docId] = (chains[docId] || Promise.resolve()).then(() => body ? col.doc(docId).set(body) : col.doc(docId).delete()).catch((e) => {
+    saveNote = e && e.code === 'quota_exceeded' ? 'Der Speicher ist voll. Neue Noten werden nicht gespeichert.' : 'Eine Änderung konnte nicht gespeichert werden. Prüfe deine Verbindung.';
+    render();
+  });
+}
+const store = {
+  subject(s) { data.subjects[s.id] = s; persist('s_' + s.id, { kind: 'subject', name: s.name, type: s.type, order: s.order, role: s.role || null }); },
+  dropSubject(id) { delete data.subjects[id]; persist('s_' + id, null); },
+  grade(g) { data.grades[g.id] = g; persist('g_' + g.id, { kind: 'grade', s: g.s, t: g.t, p: g.p, d: g.d, sem: g.sem, at: g.at }); },
+  dropGrade(id) { delete data.grades[id]; persist('g_' + id, null); },
+  settings(patch) { data.settings = Object.assign({}, data.settings, patch); applyTheme(); persist('settings', Object.assign({ kind: 'settings' }, data.settings)); }
+};
+
+function connect() {
+  localCopy = readLocal();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  useLocal();
+}
+function useLocal() {
+  mode = 'local'; loaded = true;
+  if (localCopy) data = fromPlain(localCopy);
+  applyTheme(); render();
+}
+function applyTheme() {
+  const t = data.settings.theme;
+  document.documentElement.style.colorScheme = t === 'dark' ? 'dark' : t === 'light' ? 'light' : '';
+}
+
+/* ---------- maths ---------- */
+const fmt = (v, d) => v == null ? '–' : v.toFixed(d == null ? 1 : d).replace('.', ',');
+const band = (v) => v == null ? 'var(--line)' : v >= 13 ? '#16A34A' : v >= 10 ? '#5DBB7F' : v >= 7 ? '#D9A21B' : v >= 4 ? '#E57F35' : '#D64545';
+const noteOf = (v) => v == null ? '–' : fmt(Math.min(6, Math.max(1, (17 - v) / 3)));
+const rnd = (v) => v == null ? null : Math.floor(v + 0.5 + 1e-9);
+const dstr = (d) => d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(2, 4);
+const sum = (a) => a.reduce((x, g) => x + g.p, 0);
+const avg = (a) => a.length ? sum(a) / a.length : null;
+const byDate = (a, b) => (b.d > a.d ? 1 : b.d < a.d ? -1 : b.at - a.at);
+const subjList = () => Object.values(data.subjects).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'de'));
+
+function semAvgs(id) {
+  const w = data.settings.weight / 100;
+  return SEMS.map((sem) => {
+    const mine = Object.values(data.grades).filter((g) => g.s === id && g.sem === sem);
+    const ak = avg(mine.filter((g) => g.t === 'K')), ao = avg(mine.filter((g) => g.t !== 'K'));
+    return [sem, ak != null && ao != null ? w * ak + (1 - w) * ao : (ak != null ? ak : ao)];
+  });
+}
+function abitur() {
+  const subs = subjList(), byId = {}; subs.forEach((s) => { byId[s.id] = s; });
+  const exams = (data.settings.exams || []).map((e, i) => Object.assign({ i }, e)).filter((e) => data.subjects[e.s]);
+  const examIds = new Set(exams.map((e) => e.s)), pick = data.settings.pick || {};
+  const res = [];
+  subs.forEach((s) => semAvgs(s.id).forEach(([sem, a]) => { if (a != null) res.push({ k: s.id + '|' + sem, s: s.id, sem, r: rnd(a), eA: s.type === 'LK', role: roleOf(s) }); }));
+  const isOut = (x) => pick[x.k] === 'out', isIn = (x) => pick[x.k] === 'in';
+  const best = (a, b) => isIn(b) - isIn(a) || (a.r === 0) - (b.r === 0) || b.r - a.r;
+  // whole subjects that always count
+  const whole = new Set(subs.filter((s) => s.type === 'LK' || examIds.has(s.id) || ['kern','ges'].includes(roleOf(s))).map((s) => s.id));
+  const nws = subs.filter((s) => roleOf(s) === 'nw');
+  let nwSub = nws.find((s) => whole.has(s.id));
+  if (!nwSub && nws.length) { const score = (s) => res.filter((x) => x.s === s.id).reduce((t, x) => t + (isIn(x) ? 100 : 0) + x.r, 0); nwSub = nws.slice().sort((a, b) => score(b) - score(a))[0]; }
+  if (nwSub) whole.add(nwSub.id);
+  const forced = new Set(res.filter((x) => whole.has(x.s) || (x.role === 'da' && x.sem.startsWith('Q2'))).map((x) => x.k));
+  const groupPick = new Set(), duty = [];
+  [['kunst', 1], ['geo', 2], ['rel', 2], ['ps', 1]].forEach(([role, n]) => {
+    const cand = res.filter((x) => x.role === role && !isOut(x)), already = cand.filter((x) => forced.has(x.k));
+    cand.filter((x) => !forced.has(x.k)).sort(best).slice(0, Math.max(0, n - already.length)).forEach((x) => groupPick.add(x.k));
+    duty.push({ label: roleName(role), need: n, have: Math.min(n, cand.filter((x) => forced.has(x.k) || groupPick.has(x.k)).length), exists: subs.some((s) => roleOf(s) === role), optional: role === 'ps' });
+  });
+  const cnt = (f) => res.filter(f).length;
+  const kern = subs.filter((s) => roleOf(s) === 'kern');
+  duty.unshift(
+    { label: 'Kernfächer (' + (kern.length ? kern.map((s) => s.name).join(', ') : 'keins angelegt') + ')', need: Math.max(3, kern.length) * 4, have: cnt((x) => x.role === 'kern'), exists: kern.length >= 3 },
+    { label: 'Geschichte', need: 4, have: cnt((x) => x.role === 'ges'), exists: subs.some((s) => roleOf(s) === 'ges') },
+    { label: 'Naturwissenschaft' + (nwSub ? ' (' + nwSub.name + ')' : ''), need: 4, have: nwSub ? cnt((x) => x.s === nwSub.id) : 0, exists: !!nwSub });
+  if (subs.some((s) => roleOf(s) === 'da')) duty.push({ label: 'Dänisch (aus Q2)', need: 2, have: cnt((x) => x.role === 'da' && x.sem.startsWith('Q2')), exists: true });
+  const mustList = res.filter((x) => forced.has(x.k) || groupPick.has(x.k) || (isIn(x) && !isOut(x))).sort((a, b) => forced.has(b.k) - forced.has(a.k) || b.r - a.r);
+  const chosen = mustList.slice(0, 36), mustSet = new Set(mustList.map((x) => x.k));
+  const capSport = (x) => x.role === 'sport' && !x.eA;
+  let sportN = chosen.filter(capSport).length;
+  res.filter((x) => !mustSet.has(x.k) && !isOut(x)).sort(best).forEach((x) => { if (chosen.length >= 36) return; if (capSport(x)) { if (sportN >= 3) return; sportN++; } chosen.push(x); });
+  const inSet = new Set(chosen.map((x) => x.k)), extra = Math.max(0, mustList.length - 36);
+  const P = chosen.reduce((t, x) => t + x.r * (x.eA ? 2 : 1), 0), S = chosen.reduce((t, x) => t + (x.eA ? 2 : 1), 0), raw = chosen.reduce((t, x) => t + x.r, 0);
+  const EI = S ? Math.floor(P / S * 40 + 0.5 + 1e-9) : null;
+  const under = chosen.filter((x) => x.r < 5).length, zeros = chosen.filter((x) => x.r === 0).length;
+  const k = exams.length === 5 ? 4 : 5;
+  const ex = exams.map((e) => { const all = semAvgs(e.s).map(([, a]) => a).filter((a) => a != null); const q = all.length ? rnd(all.reduce((x, y) => x + y, 0) / all.length) : null; return Object.assign({}, e, { est: e.p == null, val: e.p != null ? e.p : q }); });
+  const known = ex.length >= 4 && ex.every((e) => e.val != null);
+  const EII = known ? ex.reduce((t, e) => t + e.val * k, 0) : null;
+  const exUnder = ex.filter((e) => e.val != null && e.val < 5).length;
+  const E = EI != null && EII != null ? EI + EII : null;
+  const note = E == null || E < 300 ? null : Math.max(1, Math.floor((17 / 3 - E / 180) * 10 + 1e-9) / 10);
+  const eaCount = subs.filter((s) => s.type === 'LK').length;
+  const rawProj = chosen.length ? raw / chosen.length * 36 : null;
+  return { inSet, mustKeys: forced, groupPick, extra, duty, n: chosen.length, raw, rawProj, EI, under, zeros, k, ex, EII, exUnder, E, note, eaCount, estimated: chosen.length < 36 || ex.some((e) => e.est) };
+}
+function compute() {
+  const w = data.settings.weight / 100, sem = data.settings.sem;
+  const subjects = subjList();
+  const gs = Object.values(data.grades).filter((g) => g.sem === sem && data.subjects[g.s]);
+  const stat = {};
+  subjects.forEach((s) => {
+    const mine = gs.filter((g) => g.s === s.id);
+    const k = mine.filter((g) => g.t === 'K'), o = mine.filter((g) => g.t !== 'K');
+    const ak = avg(k), ao = avg(o);
+    stat[s.id] = { k, o, ak, ao, n: mine.length, a: ak != null && ao != null ? w * ak + (1 - w) * ao : (ak != null ? ak : ao) };
+  });
+  let tw = 0, ts = 0;
+  subjects.forEach((s) => { const a = stat[s.id].a; if (a != null) { const f = data.settings.lkDouble && s.type === 'LK' ? 2 : 1; tw += f; ts += a * f; } });
+  return { w, sem, subjects, gs, stat, overall: tw ? ts / tw : null };
+}
+
+/* ---------- icons ---------- */
+const ico = (d, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+const I = {
+  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  book: 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 1h12v-3',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  calc: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.5 7h7v3h-7zM9 14h.01M12 14h.01M15 14h.01M9 17.5h.01M12 17.5h.01M15 17.5h.01',
+  set: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6 6 18',
+  left: 'm15 6-6 6 6 6', right: 'm9 6 6 6-6 6',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3'
+};
+
+/* ---------- pieces ---------- */
+const subjRow = (s, st, full) => {
+  const r = rnd(st.a);
+  const bar = '<div class="track" style="' + (full ? '' : 'width:64px') + '"><i style="width:' + (st.a == null ? 0 : (st.a / 15 * 100).toFixed(1)) + '%;background:' + band(st.a) + '"></i></div>';
+  const n = st.n === 1 ? '1 Note' : st.n + ' Noten';
+  const right = '<div class="num" style="text-align:right;min-width:60px"><div class="big"' + (full ? ' style="font-size:22px"' : '') + '>' + fmt(st.a, 2) + '</div><div class="small">' + (r == null ? 'keine Note' : '→ ' + r + ' P · ' + TEND[r]) + '</div></div>';
+  if (!full) return '<button class="row" data-a="open" data-id="' + esc(s.id) + '"><div class="grow"><div style="display:flex;align-items:center;gap:8px"><span class="name">' + esc(s.name) + '</span><span class="badge' + (s.type === 'LK' ? ' lk' : '') + '">' + NIV[s.type] + '</span></div><div style="display:flex;align-items:center;gap:8px;margin-top:6px">' + bar + '<span class="small">' + n + '</span></div></div>' + right + '</button>';
+  return '<button class="row" style="padding:14px" data-a="open" data-id="' + esc(s.id) + '"><div class="grow" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:baseline;gap:8px"><span class="name" style="font-size:16px">' + esc(s.name) + '</span><span class="small">' + n + '</span></div>' + bar + '<div class="small num">Klausur Ø ' + fmt(st.ak) + ' · Sonstige Ø ' + fmt(st.ao) + '</div></div>' + right + '<span style="color:var(--mute)">' + ico(I.right, 16) + '</span></button>';
+};
+const gradeRow = (g, title, sub, noTend) => '<button class="row" data-a="editGrade" data-id="' + esc(g.id) + '" aria-label="Bearbeiten: ' + esc(title) + ', ' + g.p + ' Punkte, ' + esc(sub) + '"><div class="gb num">' + g.p + '<i style="background:' + band(g.p) + '"></i></div><div class="grow"><div class="name">' + esc(title) + '</div><div class="meta">' + esc(sub) + '</div></div>' +
+  (noTend ? '' : '<div class="meta num">Note ' + TEND[g.p] + '</div>') + '<span style="color:var(--mute)">' + ico(I.right, 16) + '</span></button>';
+const chips = (items, act, on) => '<div class="chips">' + items.map(([id, label]) => '<button class="chip' + (id === on ? ' on' : '') + '" aria-pressed="' + (id === on) + '" data-a="' + act + '" data-v="' + esc(id) + '">' + esc(label) + '</button>').join('') + '</div>';
+const seg = (items, act, on) => '<div class="seg">' + items.map(([id, label]) => '<button class="' + (String(id) === String(on) ? 'on' : '') + '" aria-pressed="' + (String(id) === String(on)) + '" data-a="' + act + '" data-v="' + esc(id) + '">' + esc(label) + '</button>').join('') + '</div>';
+const sw = (act, on, title, sub) => '<button class="row" role="switch" aria-checked="' + on + '" data-a="' + act + '" style="min-height:56px"><span class="grow"><span class="name" style="display:block">' + title + '</span>' + (sub ? '<span class="meta" style="display:block">' + sub + '</span>' : '') + '</span><span class="sw"></span></button>';
+const back = (label) => '<button class="back" data-a="' + (ui.edit ? 'editBack' : 'back') + '">' + ico(I.left, 22) + esc(label) + '</button>';
+const notes = () => (loadNote ? '<div class="note" role="status">' + esc(loadNote) + '</div>' : '') + (saveNote ? '<div class="note" role="alert" style="color:var(--warn)">' + esc(saveNote) + ' <button class="link" data-a="dismissSave">OK</button></div>' : '') +
+  (needBackup() ? '<div class="note" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="grow">Deine Noten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung.</span><button class="link" data-a="backup">Jetzt sichern</button></div>' : '');
+const lastBackup = () => { try { return Number(localStorage.getItem(LS + '.backup')) || 0; } catch (e) { return 0; } };
+const needBackup = () => Object.keys(data.grades).length >= 5 && Date.now() - lastBackup() > 30 * 864e5;
+
+/* ---------- views ---------- */
+function vOnboard(c) {
+  return '<div class="v"><div><div class="brand">GRADELY</div><h1>Willkommen</h1><div class="sub">Lege deine Fächer an, dann kannst du sofort Noten eintragen.</div></div>' + notes() +
+    '<div class="card pad stack" style="gap:12px"><h2>Schnellstart</h2><div class="meta">Beispiel-Belegung: Mathematik und Biologie (Profilfach) auf erhöhtem Niveau, dazu die übrigen Pflichtfächer auf grundlegendem Niveau. Du kannst alles später ändern.</div><button class="btn" data-a="seed">Standardfächer anlegen</button><button class="btn2" data-a="openEdit" data-v="home">Eigene Fächer anlegen</button>' +
+    '</div>' +
+    '<div class="card pad stack"><h2>Sicherung zurückholen</h2><div class="meta">Du hast GRADELY schon benutzt? Speichere dort unter Einstellungen eine Sicherung und lade sie hier – als Datei oder als kopierten Text.</div><button class="btn2" data-a="import">Sicherungsdatei laden</button><button class="btn2" data-a="paste">Kopierten Text einfügen</button>' + (ui.importMsg ? '<div class="err">' + esc(ui.importMsg) + '</div>' : '') + '</div></div>';
+}
+function vHome(c) {
+  const recent = c.gs.slice().sort(byDate).slice(0, 4);
+  return '<div class="v"><div class="hd"><div><div class="brand">GRADELY</div><h1>Übersicht</h1></div><button class="pill" data-a="tab" data-v="settings" aria-label="Halbjahr wechseln">' + c.sem + ' · Halbjahr</button></div>' + notes() +
+    '<div class="card pad" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div><div class="meta" style="font-weight:500">Gesamtschnitt</div><div class="num" style="display:flex;align-items:baseline;gap:6px;margin-top:2px"><span style="font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.1">' + fmt(c.overall, 2) + '</span><span class="meta" style="font-weight:600">Punkte</span></div></div><div style="text-align:right"><div class="num" style="font-weight:600">≈ Note ' + noteOf(c.overall) + '</div><div class="meta">' + c.subjects.length + ' Fächer · ' + (c.gs.length === 1 ? '1 Note' : c.gs.length + ' Noten') + '</div></div></div>' +
+    '<section class="stack"><div class="sh"><h2>Fächer</h2><button class="link" data-a="tab" data-v="subjects">Alle anzeigen</button></div><div class="card">' + c.subjects.map((s) => subjRow(s, c.stat[s.id], false)).join('') + '</div></section>' +
+    '<section class="stack"><div class="sh"><h2>Zuletzt eingetragen</h2><button class="link" data-a="tab" data-v="grades">Alle Noten</button></div><div class="card">' +
+    (recent.length ? recent.map((g) => gradeRow(g, data.subjects[g.s].name, TL[g.t] + ' · ' + dstr(g.d))).join('') : '<div class="empty">Noch keine Noten in ' + c.sem + '. Tippe auf + um die erste einzutragen.</div>') + '</div></section></div>';
+}
+function vSubjects(c) {
+  const grp = (t, label) => { const l = c.subjects.filter((s) => s.type === t); return l.length ? '<section class="stack"><h2 class="lbl">' + label + '</h2><div class="card">' + l.map((s) => subjRow(s, c.stat[s.id], true)).join('') + '</div></section>' : ''; };
+  const head = '<div class="hd"><div><h1>Fächer</h1><div class="sub">' + (ui.subView === 'q' ? 'Alle Halbjahre' : c.sem) + ' · Klausuren zählen ' + Math.round(c.w * 100) + ' %</div></div><button class="pill" data-a="openEdit" data-v="subjects">Bearbeiten</button></div>';
+  const toggle = seg([['sem', 'Dieses Halbjahr'], ['q', 'Q-Phase']], 'subView', ui.subView);
+  return '<div class="v">' + head + notes() + toggle + (ui.subView === 'q' ? vQ(c) : grp('LK', 'Erhöhtes Anforderungsniveau (eA)') + grp('GK', 'Grundlegendes Anforderungsniveau (gA)')) + '</div>';
+}
+function vQ(c) {
+  const a = abitur(), pick = data.settings.pick || {};
+  const rows = c.subjects.map((s) => {
+    const cells = semAvgs(s.id).map(([sem, av]) => {
+      const r = rnd(av), k = s.id + '|' + sem, inn = a.inSet.has(k), forced = a.mustKeys.has(k), pk = pick[k];
+      const low = r != null && r < 5;
+      const st = 'text-align:center;padding:2px;' + (sem === c.sem ? 'background:var(--soft);' : '');
+      if (r == null) return '<td class="num" style="' + st + '"><span style="color:var(--mute)">–</span></td>';
+      const label = s.name + ' ' + sem + ': ' + r + ' Punkte, ' + (inn ? 'eingebracht' : 'nicht eingebracht') + (forced ? ' (Pflicht)' : pk === 'in' ? ' (von dir festgelegt)' : pk === 'out' ? ' (von dir ausgeschlossen)' : ' (automatisch)');
+      const txt = inn ? String(r) : '(' + r + ')';
+      const mark = pk === 'in' && !forced ? '<i style="position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:3px;background:var(--acc)"></i>' : '';
+      return '<td style="' + st + '"><button class="num" data-a="pick" data-v="' + esc(k) + '"' + (forced ? ' disabled' : '') + ' aria-label="' + esc(label) + '" style="position:relative;width:100%;min-height:44px;border-radius:8px;font-size:15px;' + (inn ? 'font-weight:700;' : 'color:var(--mute);') + (low && inn ? 'color:var(--warn);' : '') + (forced ? 'cursor:default;' : '') + '">' + txt + mark + '</button></td>';
+    }).join('');
+    return '<tr style="border-top:1px solid var(--line)"><th scope="row" style="text-align:left;padding:10px 6px 10px 14px;font-weight:600">' + esc(s.name) + ' <span class="badge' + (s.type === 'LK' ? ' lk' : '') + '">' + NIV[s.type] + '</span></th>' + cells + '</tr>';
+  }).join('');
+  return '<div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr><th scope="col" style="text-align:left;padding:10px 6px 8px 14px" class="small">Fach</th>' + SEMS.map((s) => '<th scope="col" class="small" style="padding:10px 2px 8px;text-align:center;width:16%;' + (s === c.sem ? 'color:var(--acc)' : '') + '">' + s + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="two"><div class="card pad" style="padding:12px 14px"><div class="small">Block I</div><div class="num" style="font-size:22px;font-weight:700">' + (a.EI == null ? '–' : a.EI) + ' / 600</div><div class="small">' + a.n + ' von 36 eingebracht</div></div>' +
+    '<div class="card pad" style="padding:12px 14px"><div class="small">Unterkurse eingebracht</div><div class="num" style="font-size:22px;font-weight:700;' + (a.under > 7 || a.zeros ? 'color:var(--warn)' : '') + '">' + a.under + ' / 7</div><div class="small">' + (a.zeros ? a.zeros + '× 0 Punkte' : 'keiner mit 0 Punkten') + '</div></div></div>' +
+    (a.extra ? '<div class="note" style="color:var(--warn)">Du hast ' + (a.n + a.extra) + ' Ergebnisse fest gewählt, eingebracht werden nur 36. Nimm bei ' + a.extra + ' die Auswahl wieder zurück.</div>' : '') +
+    '<div class="meta">Zahlen ohne Klammer zählen für Block I, Ergebnisse in Klammern nicht – wie auf dem Zeugnis. Tippe auf ein Ergebnis, um es fest einzubringen (grüner Punkt), auszuschließen oder wieder automatisch wählen zu lassen. Pflichtergebnisse (eA, Kernfächer, Prüfungsfächer, Geschichte, eine Naturwissenschaft) zählen immer und sind gesperrt.</div>' +
+    (Object.keys(pick).length ? '<button class="link" data-a="pickReset">Alle Auswahlen zurücksetzen</button>' : '');
+}
+function vDetail(c) {
+  const s = data.subjects[ui.detail], st = c.stat[s.id], r = rnd(st.a);
+  const list = (arr, emptyText) => '<div class="card">' + (arr.length ? arr.slice().sort(byDate).map((g) => gradeRow(g, TLONG[g.t], dstr(g.d))).join('') : '<div class="empty">' + emptyText + '</div>') + '</div>';
+  return '<div class="v">' + back(ui.tab === 'home' ? 'Übersicht' : 'Fächer') +
+    '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h1>' + esc(s.name) + '</h1><span class="badge' + (s.type === 'LK' ? ' lk' : '') + '" style="font-size:12px;padding:3px 8px">' + (s.type === 'LK' ? 'Erhöhtes Niveau' : 'Grundlegendes Niveau') + '</span></div>' +
+    '<div class="card pad stack" style="gap:14px"><div style="display:flex;align-items:flex-end;justify-content:space-between"><div><div class="meta" style="font-weight:500">Schnitt ' + c.sem + '</div><div class="num" style="display:flex;align-items:baseline;gap:6px"><span style="font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.1">' + fmt(st.a, 2) + '</span><span class="meta" style="font-weight:600">Punkte</span></div></div><div class="num" style="text-align:right"><div style="font-size:20px;font-weight:700;color:var(--acc)">' + (r == null ? '–' : r + ' P') + '</div><div class="meta">' + (r == null ? 'noch keine Note' : 'Note ' + TEND[r]) + '</div></div></div>' +
+    '<div class="track" style="height:6px"><i style="width:' + (st.a == null ? 0 : (st.a / 15 * 100).toFixed(1)) + '%;background:' + band(st.a) + '"></i></div>' +
+    '<div class="two"><div class="tile"><div class="small">Klausuren · ' + Math.round(c.w * 100) + ' %</div><div class="num" style="font-size:18px;font-weight:700">Ø ' + fmt(st.ak, 2) + '</div></div><div class="tile"><div class="small">Sonstige · ' + (100 - Math.round(c.w * 100)) + ' %</div><div class="num" style="font-size:18px;font-weight:700">Ø ' + fmt(st.ao, 2) + '</div></div></div></div>' +
+    '<section class="stack"><h2 class="lbl">Halbjahre</h2><div class="card pad" style="padding:12px"><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">' + semAvgs(s.id).map(([sem, a]) => '<button class="tile num" style="text-align:center;' + (sem === c.sem ? 'background:var(--soft);color:var(--acc)' : '') + '" data-a="sem" data-v="' + sem + '" aria-label="Halbjahr ' + sem + ' anzeigen"><div class="small" style="color:inherit">' + sem + '</div><div style="font-size:17px;font-weight:700">' + (a == null ? '–' : rnd(a) + ' P') + '</div><div class="small">' + (a == null ? 'leer' : 'Ø ' + fmt(a)) + '</div></button>').join('') + '</div></div></section>' +
+    '<section class="stack"><h2 class="lbl">Klausuren</h2>' + list(st.k, 'Noch keine Klausur eingetragen.') + '</section>' +
+    '<section class="stack"><h2 class="lbl">Tests und mündliche Leistung</h2>' + list(st.o, 'Noch keine Tests oder mündlichen Noten.') + '</section></div>';
+}
+function vGrades(c) {
+  const l = c.gs.filter((g) => ui.filter === 'all' || g.t === ui.filter).sort(byDate);
+  return '<div class="v"><div><h1>Noten</h1><div class="sub">' + (c.gs.length === 1 ? '1 Note' : c.gs.length + ' Noten') + ' · ' + c.sem + '</div></div>' + notes() +
+    chips([['all','Alle'],['K','Klausuren'],['T','Tests'],['M','Mündlich']], 'filter', ui.filter) +
+    '<div class="card">' + (l.length ? l.map((g) => gradeRow(g, data.subjects[g.s].name, TL[g.t] + ' · ' + dstr(g.d) + ' · Note ' + TEND[g.p], true)).join('') : '<div class="empty">Keine Noten in dieser Ansicht.</div>') + '</div></div>';
+}
+function vAbi(c) {
+  const a = abitur();
+  const ok = (cond) => cond ? '<span style="color:var(--acc);font-weight:700">✓</span>' : '<span style="color:var(--warn);font-weight:700">!</span>';
+  const line = (cond, text) => '<div style="display:flex;gap:10px;align-items:baseline">' + ok(cond) + '<span>' + text + '</span></div>';
+  const opts = (sel) => '<option value="">Fach wählen</option>' + c.subjects.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.name) + ' (' + NIV[s.type] + ')</option>').join('');
+  const pts = (e) => '<option value=""' + (e.p == null ? ' selected' : '') + '>' + (e.val == null || !e.est ? 'offen' : 'geschätzt: ' + e.val + ' P') + '</option>' + Array.from({ length: 16 }, (_, i) => 15 - i).map((p) => '<option value="' + p + '"' + (e.p === p ? ' selected' : '') + '>' + p + ' Punkte</option>').join('');
+  const allEx = (data.settings.exams || []).map((e, i) => { const m = a.ex.find((x) => x.i === i); return m || Object.assign({ i, est: true, val: null }, e); });
+  const exRows = allEx.map((e, i) => '<div style="display:flex;gap:8px;align-items:center"><span class="small" style="width:18px;flex:none">' + (i + 1) + '.</span><label class="sr" for="exS' + i + '">Prüfungsfach ' + (i + 1) + '</label><select id="exS' + i + '" class="field" style="flex:1.3" data-c="exS" data-i="' + i + '">' + opts(e.s) + '</select><label class="sr" for="exP' + i + '">Prüfungsergebnis ' + (i + 1) + '</label><select id="exP' + i + '" class="field num" style="flex:1" data-c="exP" data-i="' + i + '">' + pts(e) + '</select><button class="icon" style="width:40px" data-a="exDel" data-v="' + i + '" aria-label="Prüfungsfach ' + (i + 1) + ' entfernen">' + ico(I.x, 18) + '</button></div>').join('');
+  const info = a.E == null ? (a.ex.length < 4 ? 'Wähle unten mindestens 4 Prüfungsfächer.' : 'Trage zuerst Noten ein.') : a.E < 300 ? 'Unter 300 Punkten wäre das Abitur nicht bestanden.' : a.estimated ? 'Hochgerechnet aus ' + a.n + ' von 36 Halbjahresergebnissen' + (a.ex.some((e) => e.est) ? ' und geschätzten Prüfungen (dein Schnitt im Fach)' : '') + '.' : 'Alle 36 Halbjahresergebnisse und Prüfungen eingetragen.';
+  return '<div class="card pad stack" style="gap:6px"><div class="meta" style="font-weight:500">' + (a.estimated ? 'Prognose Abiturnote' : 'Abiturnote') + '</div><div class="num" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1.05">' + (a.note != null ? fmt(a.note) : '–') + '</span><span class="meta" style="font-size:15px;font-weight:600">' + (a.E == null ? 'noch nicht berechenbar' : a.E + ' von 900 Punkten') + '</span></div><div class="meta">' + info + '</div></div>' +
+    '<section class="stack"><div class="sh"><h2>Block I · Q-Phase</h2><span class="num" style="font-weight:700">' + (a.EI == null ? '–' : a.EI) + ' / 600</span></div><div class="card pad stack" style="gap:8px;font-size:14px">' +
+    line(a.eaCount === 2, a.eaCount + ' Fächer auf erhöhtem Niveau, zählen doppelt (nötig: 2)') +
+    line(a.n >= 36, a.n + ' von 36 Halbjahresergebnissen eingebracht') +
+    line(a.under <= 7, a.under + ' Unterkurse unter 5 Punkten (höchstens 7)') +
+    line(a.zeros === 0, a.zeros === 0 ? 'Kein eingebrachtes Ergebnis mit 0 Punkten' : a.zeros + '× 0 Punkte eingebracht (nicht erlaubt)') +
+    line(a.rawProj != null && a.rawProj >= 180, (a.n >= 36 ? a.raw : a.rawProj == null ? '–' : '≈ ' + Math.round(a.rawProj)) + ' Punkte in den 36 Kursen, einfach gezählt (mindestens 180)') +
+    line(a.EI != null && a.EI >= 200, 'Mindestens 200 Punkte in Block I') +
+    '</div></section>' +
+    '<section class="stack"><h2>Einbringpflichten</h2><div class="card pad stack" style="gap:8px;font-size:14px">' +
+    a.duty.map((d) => { const done = d.have >= d.need, miss = !d.exists && !d.optional;
+      return '<div style="display:flex;gap:10px;align-items:baseline">' + (done ? '<span style="color:var(--acc);font-weight:700">✓</span>' : miss ? '<span style="color:var(--warn);font-weight:700">!</span>' : '<span style="color:var(--mute);font-weight:700">○</span>') + '<span class="grow">' + esc(d.label) + (miss ? ' – kein Fach mit diesem Bereich angelegt' : !d.exists && d.optional ? ' – nicht belegt' : '') + '</span><span class="num meta">' + d.have + ' / ' + d.need + '</span></div>'; }).join('') +
+    '<div class="small" style="margin-top:4px">○ heißt: Die Halbjahre kommen noch. Ein Ergebnis kann mehrere Pflichten erfüllen. Danach füllen die besten übrigen Ergebnisse auf 36 auf, Sport höchstens 3-mal (außer Profilfach Sport). Den Bereich eines Fachs änderst du unter Fächer bearbeiten.</div></div></section>' +
+    '<section class="stack"><div class="sh"><h2>Block II · Prüfungen</h2><span class="num" style="font-weight:700">' + (a.EII == null ? '–' : a.EII) + ' / 300</span></div><div class="card pad stack" style="gap:10px">' +
+    (exRows || '<div class="meta">Noch keine Prüfungsfächer gewählt.</div>') +
+    (allEx.length < 5 ? '<button class="btn2" data-a="exAdd">' + (allEx.length < 4 ? 'Prüfungsfach hinzufügen' : '5. Prüfungsfach hinzufügen (optional)') + '</button>' : '') +
+    '<div class="stack" style="gap:8px;font-size:14px;border-top:1px solid var(--line);padding-top:10px">' +
+    line(a.ex.length >= 4, a.ex.length + ' Prüfungen, jede zählt ×' + a.k) +
+    line(a.exUnder <= 2, a.exUnder + ' Prüfungen unter 5 Punkten (höchstens 2)') +
+    line(a.EII != null && a.EII >= 100, 'Mindestens 100 Punkte in Block II') + '</div></div></section>' +
+    '<div class="meta">Nach der Oberstufenverordnung (OAPVO) Schleswig-Holstein ab 1. August 2025: Block I = Punkte der 36 Ergebnisse ÷ 44 × 40 (eA doppelt), Block II = Prüfungspunkte × 5, bei fünf Prüfungen × 4, Note nach der bundesweiten Tabelle. Wer 2025/26 schon in Q2 war, wird noch ohne Doppelwertung berechnet. Alles ohne Gewähr, maßgeblich ist deine Schule.</div>';
+}
+function vCalc(c) {
+  if (!c.subjects.length) return '<div class="v"><h1>Rechner</h1><div class="empty">Lege zuerst Fächer an.</div></div>';
+  if (ui.calcView === 'abi') return '<div class="v"><div><h1>Rechner</h1><div class="sub">Abitur Schleswig-Holstein</div></div>' + seg([['next','Nächste Note'],['abi','Abitur']], 'calcView', ui.calcView) + vAbi(c) + '</div>';
+  const id = data.subjects[ui.cSub] ? ui.cSub : c.subjects[0].id, st = c.stat[id];
+  const isK = ui.cType === 'K', thr = ui.cTarget - 0.5;
+  const sumA = sum(isK ? st.k : st.o), nA = (isK ? st.k : st.o).length, other = isK ? st.ao : st.ak, wa = isK ? c.w : 1 - c.w;
+  const withX = (x) => other == null ? (sumA + x) / (nA + 1) : wa * (sumA + x) / (nA + 1) + (1 - wa) * other;
+  let need = other == null ? thr * (nA + 1) - sumA : ((thr - (1 - wa) * other) / wa) * (nA + 1) - sumA;
+  need = Math.ceil(need - 1e-9);
+  let head, sub, col = 'var(--acc)';
+  if (need <= 0) { head = 'Schon sicher'; sub = 'Selbst mit 0 Punkten bleibst du bei Ø ' + fmt(withX(0), 2) + '.'; }
+  else if (need > 15) { head = 'Nicht erreichbar'; col = 'var(--warn)'; sub = 'Mit 15 Punkten kämst du auf Ø ' + fmt(withX(15), 2) + '. Dafür braucht es mehr als eine Note.'; }
+  else { head = 'Mindestens ' + need + ' P'; sub = 'Dann liegst du bei Ø ' + fmt(withX(need), 2) + ' → ' + ui.cTarget + ' Punkte.'; }
+  const cr = rnd(st.a);
+  return '<div class="v"><div><h1>Rechner</h1><div class="sub">Was brauchst du in der nächsten Note?</div></div>' + seg([['next','Nächste Note'],['abi','Abitur']], 'calcView', ui.calcView) +
+    '<div class="card pad stack" style="gap:16px"><div class="stack"><div class="lbl">Fach</div>' + chips(c.subjects.map((s) => [s.id, s.name]), 'cSub', id) + '</div>' +
+    '<div class="stack"><div class="lbl">Nächste Note ist eine</div>' + seg([['K','Klausur'],['O','Test / mündlich']], 'cType', ui.cType) + '</div>' +
+    '<div class="stack"><div class="lbl">Ziel in ' + c.sem + '</div><div class="sh"><button class="btn2" style="width:48px;height:48px;padding:0;display:grid;place-items:center" data-a="tDown" aria-label="Ziel verringern">' + ico(I.minus) + '</button><div class="num" style="text-align:center"><div style="font-size:28px;font-weight:700;line-height:1.1">' + ui.cTarget + ' P</div><div class="meta">Note ' + TEND[ui.cTarget] + '</div></div><button class="btn2" style="width:48px;height:48px;padding:0;display:grid;place-items:center" data-a="tUp" aria-label="Ziel erhöhen">' + ico(I.plus) + '</button></div></div>' +
+    '<div style="border-top:1px solid var(--line);padding-top:14px" class="num" aria-live="polite"><div class="meta">' + esc(data.subjects[id].name) + ' aktuell: Ø ' + fmt(st.a, 2) + (cr == null ? '' : ' → ' + cr + ' P') + '</div><div class="res" style="color:' + col + '">' + head + '</div><div class="meta" style="font-size:14px">' + sub + '</div></div></div>' +
+    '<div class="card pad stack" style="gap:10px"><h2 style="font-size:15px">Punkte → Note</h2><div class="grid8 scale num">' + TEND.map((t, i) => '<div><div style="font-weight:700">' + (15 - i) + '</div><div class="small">' + TEND[15 - i] + '</div></div>').join('') + '</div></div></div>';
+}
+function vSettings(c) {
+  const lk = c.subjects.filter((s) => s.type === 'LK').length;
+  return '<div class="v"><h1>Einstellungen</h1>' + notes() +
+    '<section class="stack"><h2 class="lbl">Aktuelles Halbjahr</h2>' + seg(SEMS.map((s) => [s, s]), 'sem', data.settings.sem) + '</section>' +
+    '<section class="stack"><h2 class="lbl">Berechnung</h2><div class="card"><div class="pad stack" style="padding:14px;gap:10px"><div><div class="name">Klausuren : Sonstige Mitarbeit</div><div class="meta">Tests und mündliche Noten bilden zusammen die sonstige Mitarbeit.</div></div>' + seg(WEIGHTS.map(([w, l], i) => [i, l]), 'weight', WEIGHTS.findIndex(([w]) => w === data.settings.weight)) + '</div>' +
+    sw('lk', data.settings.lkDouble, 'eA-Fächer doppelt gewichten', 'Im Gesamtschnitt, wie in Block I des Abiturs') + '</div></section>' +
+    '<section class="stack"><h2 class="lbl">Darstellung</h2>' + seg([['light','Hell'],['dark','Dunkel'],['auto','Automatisch']], 'theme', data.settings.theme) + '</section>' +
+    '<section class="stack"><h2 class="lbl">Daten</h2><div class="card">' +
+    '<button class="row" style="min-height:52px" data-a="openEdit" data-v="settings"><span class="name grow">Fächer bearbeiten</span><span class="meta">' + lk + ' eA · ' + (c.subjects.length - lk) + ' gA</span>' + ico(I.right, 16) + '</button>' +
+    '<button class="row" style="min-height:52px" data-a="csv"><span class="name grow">Noten exportieren (CSV)</span>' + ico(I.right, 16) + '</button>' +
+    '<button class="row" style="min-height:52px" data-a="backup"><span class="name grow">Sicherung speichern (.json)</span>' + ico(I.right, 16) + '</button>' +
+    '<button class="row" style="min-height:52px" data-a="import"><span class="name grow">Sicherung laden</span>' + ico(I.right, 16) + '</button>' +
+    '<button class="row" style="min-height:52px" data-a="paste"><span class="name grow">Sicherung als Text einfügen</span>' + ico(I.right, 16) + '</button></div>' +
+    (ui.importMsg ? '<div class="meta" role="status">' + esc(ui.importMsg) + '</div>' : '') +
+    '<div class="meta">' + ('Deine Noten liegen nur auf diesem Gerät, niemand sonst kann sie sehen. Sie funktionieren auch offline. ' + (lastBackup() ? 'Letzte Sicherung: ' + dstr(isoLocal(new Date(lastBackup()))) + '.' : 'Noch keine Sicherung gespeichert.')) + '</div></section>' +
+    '<div class="meta" style="text-align:center">GRADELY · Version 2.0</div></div>';
+}
+function vEdit(c) {
+  const lk = c.subjects.filter((s) => s.type === 'LK').length;
+  const counts = {}; Object.values(data.grades).forEach((g) => { counts[g.s] = (counts[g.s] || 0) + 1; });
+  return '<div class="v">' + back(ui.editFrom === 'subjects' ? 'Fächer' : ui.editFrom === 'home' ? 'Zurück' : 'Einstellungen') +
+    '<div><h1>Fächer bearbeiten</h1><div class="sub">' + lk + ' eA · ' + (c.subjects.length - lk) + ' gA · Namen antippen zum Ändern</div></div>' + notes() +
+    '<div class="card">' + (c.subjects.length ? c.subjects.map((s) => { const n = counts[s.id] || 0;
+      return '<div class="row" style="padding:8px 4px 8px 14px"><div class="grow"><input class="ren" value="' + esc(s.name) + '" maxlength="40" aria-label="Name von ' + esc(s.name) + '" data-c="rename" data-id="' + esc(s.id) + '" enterkeyhint="done"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><label class="sr" for="role_' + esc(s.id) + '">Bereich von ' + esc(s.name) + '</label><select id="role_' + esc(s.id) + '" data-c="role" data-id="' + esc(s.id) + '" style="height:32px;margin-left:-4px;border:0;background:transparent;color:var(--acc);font-size:13px;font-weight:600">' + ROLES.map(([r, l]) => '<option value="' + r + '"' + (roleOf(s) === r ? ' selected' : '') + '>' + l + '</option>').join('') + '</select><span class="small">· ' + (n === 0 ? 'keine Noten' : n === 1 ? '1 Note' : n + ' Noten') + '</span></div></div>' +
+        '<div class="seg" style="width:92px;flex:none;padding:3px;gap:2px"><button style="min-height:36px;font-size:13px;font-weight:700" class="' + (s.type === 'LK' ? 'on' : '') + '" aria-pressed="' + (s.type === 'LK') + '" data-a="setType" data-id="' + esc(s.id) + '" data-v="LK" aria-label="' + esc(s.name) + ' auf erhöhtem Niveau">eA</button><button style="min-height:36px;font-size:13px;font-weight:700" class="' + (s.type === 'GK' ? 'on' : '') + '" aria-pressed="' + (s.type === 'GK') + '" data-a="setType" data-id="' + esc(s.id) + '" data-v="GK" aria-label="' + esc(s.name) + ' auf grundlegendem Niveau">gA</button></div>' +
+        '<button class="icon" data-a="delSubj" data-id="' + esc(s.id) + '" aria-label="Fach löschen: ' + esc(s.name) + '">' + ico(I.trash, 18) + '</button></div>'; }).join('') : '<div class="empty">Noch keine Fächer. Füge unten dein erstes Fach hinzu.</div>') + '</div>' +
+    (lk !== 2 && c.subjects.length ? '<div class="meta" style="margin-top:-6px">In Schleswig-Holstein hast du genau zwei Fächer auf erhöhtem Niveau: dein Profilfach und ein Kernfach. Gerade sind es ' + lk + '.</div>' : '') +
+    '<section class="stack"><h2 class="lbl">Fach hinzufügen</h2><div class="card pad stack" style="padding:14px;gap:10px"><label for="newName" class="sr">Name des Fachs</label><input id="newName" class="field" maxlength="40" placeholder="z. B. Chemie" value="' + esc(ui.newName) + '" enterkeyhint="done">' +
+    '<div style="display:flex;gap:10px"><div style="width:108px;flex:none">' + seg([['LK','eA'],['GK','gA']], 'newType', ui.newType) + '</div><button class="btn grow" style="min-height:48px" data-a="addSubj">Hinzufügen</button></div>' + (ui.addErr ? '<div class="err" role="alert">' + esc(ui.addErr) + '</div>' : '') + '</div></section>' +
+    '<div class="meta">Beim Löschen verschwinden auch die Noten des Fachs. Direkt danach kannst du es mit „Rückgängig“ zurückholen.</div></div>';
+}
+function vSheet(c) {
+  const fs = data.subjects[ui.fSub] ? ui.fSub : (c.subjects[0] && c.subjects[0].id);
+  const ok = ui.fPts != null && !!fs, ed = ui.editG && data.grades[ui.editG];
+  const title = ed ? 'Note bearbeiten' : 'Neue Note';
+  return '<div class="ov"><button class="dim" data-a="closeSheet" aria-label="Eingabe schließen"></button><div class="sheet" role="dialog" aria-modal="true" aria-label="' + title + '"><div class="grip"></div>' +
+    '<div class="sh" style="margin-top:-6px"><div><h2 style="font-size:20px">' + title + '</h2>' + (ed ? '<div class="small">Halbjahr ' + ed.sem + '</div>' : '') + '</div><button class="icon" style="margin-right:-10px" data-a="closeSheet" aria-label="Schließen">' + ico(I.x) + '</button></div>' +
+    '<div class="stack"><div class="lbl">Fach</div>' + chips(c.subjects.map((s) => [s.id, s.name]), 'fSub', fs) + '</div>' +
+    '<div class="stack"><div class="lbl">Art</div>' + seg([['K','Klausur'],['T','Test'],['M','Mündlich']], 'fType', ui.fType) + '</div>' +
+    '<div class="stack"><div class="sh"><span class="lbl">Punkte</span><span class="num" style="font-size:13px;font-weight:600;color:var(--acc)">' + (ui.fPts == null ? 'Punkte wählen' : ui.fPts + (ui.fPts === 1 ? ' Punkt' : ' Punkte') + ' = Note ' + TEND[ui.fPts]) + '</span></div><div class="grid8">' +
+    Array.from({ length: 16 }, (_, p) => '<button class="pt num' + (ui.fPts === p ? ' on' : '') + '" aria-pressed="' + (ui.fPts === p) + '" data-a="fPts" data-v="' + p + '" aria-label="' + p + ' Punkte">' + p + '</button>').join('') + '</div></div>' +
+    '<div class="stack"><label for="fDate" class="lbl">Datum</label><div style="display:flex;gap:8px">' +
+    [['Heute', today()], ['Gestern', yesterday()]].map(([l, v]) => '<button class="chip' + (ui.fDate === v ? ' on' : '') + '" style="border-radius:10px;min-height:44px" data-a="fDate" data-v="' + v + '">' + l + '</button>').join('') +
+    '<input id="fDate" type="date" class="field grow" style="font-size:16px;padding:0 10px" value="' + esc(ui.fDate) + '" max="' + today() + '" data-c="fDate"></div></div>' +
+    (ed ? '<div style="display:flex;gap:10px"><button class="btn2" style="min-height:52px;color:var(--warn)" data-a="delGrade" data-id="' + esc(ed.id) + '">Löschen</button><button class="btn grow" style="min-height:52px" data-a="save"' + (ok ? '' : ' disabled') + '>Änderung speichern</button></div>'
+      : '<button class="btn" style="min-height:52px" data-a="save"' + (ok ? '' : ' disabled') + '>Speichern</button>') + '</div></div>';
+}
+function vOut() {
+  if (ui.out.paste) return '<div class="ov"><button class="dim" data-a="closeOut" aria-label="Schließen"></button><div class="sheet" role="dialog" aria-modal="true" aria-label="Sicherung einfügen"><div class="grip"></div><div class="sh"><h2 style="font-size:20px">Sicherung einfügen</h2><button class="icon" data-a="closeOut" aria-label="Schließen">' + ico(I.x) + '</button></div>' +
+    '<label for="outText" class="meta">Füge hier den Text deiner GRADELY-Sicherung ein. Vorhandene Fächer und Noten bleiben, gleiche werden ersetzt.</label><textarea class="out" id="outText" placeholder="{ &quot;app&quot;: &quot;gradely&quot;, … }"></textarea><button class="btn" data-a="pasteLoad">Laden</button>' + (ui.out.msg ? '<div class="err" role="alert">' + esc(ui.out.msg) + '</div>' : '') + '</div></div>';
+  return '<div class="ov"><button class="dim" data-a="closeOut" aria-label="Schließen"></button><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(ui.out.title) + '"><div class="grip"></div><div class="sh"><h2 style="font-size:20px">' + esc(ui.out.title) + '</h2><button class="icon" data-a="closeOut" aria-label="Schließen">' + ico(I.x) + '</button></div>' +
+    '<div class="meta">Das Herunterladen hat nicht geklappt. Kopiere den Text und speichere ihn in einer Datei oder Notiz.</div><textarea class="out" id="outText" readonly>' + esc(ui.out.text) + '</textarea><button class="btn" data-a="copyOut">Kopieren</button>' + (ui.out.msg ? '<div class="meta" role="status">' + esc(ui.out.msg) + '</div>' : '') + '</div></div>';
+}
+
+/* ---------- render ---------- */
+let lastTab = null;
+function render() {
+  if (!loaded) return;
+  const c = compute();
+  if (ui.detail && !data.subjects[ui.detail]) ui.detail = null;
+  const onboarding = !c.subjects.length && !ui.edit && !(ui.tab === 'settings');
+  let html;
+  if (onboarding && (ui.tab === 'home' || ui.tab === 'subjects' || ui.tab === 'grades')) html = vOnboard(c);
+  else if (ui.tab === 'settings' && ui.edit) html = vEdit(c);
+  else if (ui.detail && (ui.tab === 'home' || ui.tab === 'subjects')) html = vDetail(c);
+  else html = { home: vHome, subjects: vSubjects, grades: vGrades, calc: vCalc, settings: vSettings }[ui.tab](c);
+  app.innerHTML = html;
+  const view = ui.tab + (ui.detail || '') + (ui.edit ? 'e' : '');
+  if (view !== lastTab) { window.scrollTo(0, 0); lastTab = view; }
+  const nav = [['home','Übersicht',I.home],['subjects','Fächer',I.book],['grades','Noten',I.list],['calc','Rechner',I.calc],['settings','Einstellungen',I.set]];
+  const fab = !ui.sheet && !ui.out && c.subjects.length && ['home','subjects','grades'].includes(ui.tab);
+  layer.innerHTML = '<nav aria-label="Hauptnavigation">' + nav.map(([id, l, d]) => '<button class="' + (ui.tab === id ? 'on' : '') + '" data-a="tab" data-v="' + id + '"' + (ui.tab === id ? ' aria-current="page"' : '') + '><span>' + ico(d, 22) + '</span>' + l + '</button>').join('') + '</nav>' +
+    (fab ? '<button class="fab" data-a="openSheet" aria-label="Note eintragen">' + ico(I.plus, 26) + '</button>' : '') +
+    (ui.toast ? '<div class="toast" role="status"><span>' + esc(ui.toast.text) + '</span>' + (ui.toast.undo ? '<button data-a="undo">Rückgängig</button>' : '') + '</div>' : '') +
+    (ui.sheet ? vSheet(c) : '') + (ui.out ? vOut() : '');
+  if (ui.sheet && document.activeElement === document.body) { const b = layer.querySelector('.sheet .icon'); if (b) b.focus({ preventScroll: true }); }
+}
+
+/* ---------- actions ---------- */
+let toastTimer = 0;
+const flash = (text, undo) => { clearTimeout(toastTimer); ui.toast = { text, undo }; toastTimer = setTimeout(() => { ui.toast = null; render(); }, undo ? 5000 : 3000); };
+const nextOrder = () => subjList().reduce((m, s) => Math.max(m, s.order), 0) + 1;
+function addSubject(name, type) {
+  const v = (name || '').trim().slice(0, 40);
+  if (!v) { ui.addErr = 'Bitte einen Namen eingeben.'; return false; }
+  if (subjList().some((s) => s.name.toLowerCase() === v.toLowerCase())) { ui.addErr = v + ' gibt es schon.'; return false; }
+  store.subject({ id: newId(), name: v, type, order: nextOrder() });
+  ui.addErr = ''; ui.newName = ''; return true;
+}
+function offerFile(filename, text, title) {
+  try {
+    const type = filename.endsWith('.csv') ? 'text/csv;charset=utf-8' : 'application/json';
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    flash(filename + ' gespeichert'); render(); return true;
+  } catch (e) { ui.out = { title, text }; render(); return false; }
+}
+function importText(txt) {
+  try {
+    const j = JSON.parse(txt);
+    if (!j || j.app !== 'gradely') throw new Error('x');
+    const d = fromPlain(j);
+    const ns = Object.values(d.subjects), ng = Object.values(d.grades);
+    ns.forEach((s) => store.subject(s)); ng.forEach((g) => store.grade(g)); store.settings(d.settings);
+    ui.importMsg = ''; flash(ns.length + ' Fächer und ' + ng.length + ' Noten geladen'); return true;
+  } catch (err) { ui.importMsg = 'Das ist keine GRADELY-Sicherung.'; return false; }
+}
+const csvCell = (v) => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
+const A = {
+  tab: (el) => { ui.tab = el.dataset.v; ui.detail = null; ui.edit = false; },
+  open: (el) => { ui.detail = el.dataset.id; },
+  back: () => { ui.detail = null; },
+  editGrade: (el) => { const g = data.grades[el.dataset.id]; if (!g) return; ui.editG = g.id; ui.sheet = true; ui.fSub = g.s; ui.fType = g.t; ui.fPts = g.p; ui.fDate = g.d; },
+  openSheet: () => { ui.editG = null; ui.sheet = true; ui.fSub = ui.detail || (data.subjects[ui.fSub] ? ui.fSub : null); ui.fPts = null; ui.fDate = today(); },
+  closeSheet: () => { ui.sheet = false; ui.editG = null; },
+  fSub: (el) => { ui.fSub = el.dataset.v; },
+  fType: (el) => { ui.fType = el.dataset.v; },
+  fPts: (el) => { ui.fPts = Number(el.dataset.v); },
+  fDate: (el) => { ui.fDate = el.dataset.v; },
+  save: () => {
+    const list = subjList(), s = data.subjects[ui.fSub] ? ui.fSub : (list[0] && list[0].id);
+    if (ui.fPts == null || !s) return;
+    const old = ui.editG && data.grades[ui.editG];
+    if (old) {
+      const g = Object.assign({}, old, { s, t: ui.fType, p: ui.fPts, d: ui.fDate || old.d });
+      ui.sheet = false; ui.editG = null; ui.fPts = null;
+      if (g.s !== old.s || g.t !== old.t || g.p !== old.p || g.d !== old.d) { store.grade(g); flash('Änderung gespeichert', { kind: 'delGrade', g: old }); }
+      return;
+    }
+    const g = { id: newId(), s, t: ui.fType, p: ui.fPts, d: ui.fDate || today(), sem: data.settings.sem, at: Date.now() };
+    store.grade(g); ui.sheet = false; ui.fSub = s; ui.fPts = null;
+    flash(data.subjects[s].name + ' · ' + g.p + ' P gespeichert', { kind: 'grade', id: g.id });
+  },
+  undo: () => {
+    const t = ui.toast && ui.toast.undo; if (!t) return; clearTimeout(toastTimer); ui.toast = null;
+    if (t.kind === 'grade') store.dropGrade(t.id);
+    else if (t.kind === 'delGrade') store.grade(t.g);
+    else if (t.kind === 'subj') { store.subject(t.s); t.grades.forEach((g) => store.grade(g)); }
+  },
+  delGrade: (el) => { const g = data.grades[el.dataset.id]; if (!g) return; ui.sheet = false; ui.editG = null; ui.fPts = null; store.dropGrade(g.id); flash('Note gelöscht', { kind: 'delGrade', g }); },
+  filter: (el) => { ui.filter = el.dataset.v; },
+  subView: (el) => { ui.subView = el.dataset.v; },
+  calcView: (el) => { ui.calcView = el.dataset.v; },
+  pick: (el) => { const k = el.dataset.v, p = Object.assign({}, data.settings.pick || {}); p[k] = p[k] === 'in' ? 'out' : p[k] === 'out' ? undefined : 'in'; if (!p[k]) delete p[k]; store.settings({ pick: p }); },
+  pickReset: () => { store.settings({ pick: {} }); },
+  exAdd: () => { const ex = (data.settings.exams || []).slice(); if (ex.length >= 5) return; const used = new Set(ex.map((e) => e.s)); const next = subjList().find((s) => !used.has(s.id)); ex.push({ s: next ? next.id : '', p: null }); store.settings({ exams: ex }); },
+  exDel: (el) => { const ex = (data.settings.exams || []).slice(); ex.splice(Number(el.dataset.v), 1); store.settings({ exams: ex }); },
+  cSub: (el) => { ui.cSub = el.dataset.v; },
+  cType: (el) => { ui.cType = el.dataset.v; },
+  tDown: () => { ui.cTarget = Math.max(0, ui.cTarget - 1); },
+  tUp: () => { ui.cTarget = Math.min(15, ui.cTarget + 1); },
+  sem: (el) => { store.settings({ sem: el.dataset.v }); },
+  weight: (el) => { store.settings({ weight: WEIGHTS[Number(el.dataset.v)][0] }); },
+  lk: () => { store.settings({ lkDouble: !data.settings.lkDouble }); },
+  theme: (el) => { store.settings({ theme: el.dataset.v }); },
+  openEdit: (el) => { ui.tab = 'settings'; ui.edit = true; ui.editFrom = el.dataset.v || 'settings'; ui.detail = null; ui.addErr = ''; },
+  editBack: () => { ui.edit = false; ui.tab = ui.editFrom === 'settings' ? 'settings' : ui.editFrom; },
+  setType: (el) => { const s = data.subjects[el.dataset.id]; if (s && s.type !== el.dataset.v) store.subject(Object.assign({}, s, { type: el.dataset.v })); },
+  delSubj: (el) => {
+    const s = data.subjects[el.dataset.id]; if (!s) return;
+    const grades = Object.values(data.grades).filter((g) => g.s === s.id);
+    grades.forEach((g) => store.dropGrade(g.id)); store.dropSubject(s.id);
+    flash(s.name + ' gelöscht', { kind: 'subj', s, grades });
+  },
+  newType: (el) => { ui.newType = el.dataset.v; const i = $('#newName'); if (i) ui.newName = i.value; },
+  addSubj: () => { const i = $('#newName'); addSubject(i ? i.value : '', ui.newType) || (ui.newName = i ? i.value : ''); },
+  seed: () => { DEFAULTS.forEach(([n, t], i) => store.subject({ id: newId(), name: n, type: t, order: i + 1 })); flash(DEFAULTS.length + ' Fächer angelegt'); },
+  paste: () => { ui.importMsg = ''; ui.out = { title: 'Sicherung einfügen', paste: true, text: '' }; },
+  pasteLoad: () => { const ta = $('#outText'); if (!ta) return false; if (importText(ta.value.trim())) ui.out = null; else ui.out.msg = 'Das ist keine GRADELY-Sicherung. Kopiere den ganzen Text, von { bis }.'; },
+  dismissSave: () => { saveNote = ''; },
+  csv: () => {
+    const rows = [['Halbjahr','Fach','Kurs','Art','Punkte','Note','Datum']];
+    Object.values(data.grades).filter((g) => data.subjects[g.s]).sort((a, b) => a.sem.localeCompare(b.sem) || data.subjects[a.s].name.localeCompare(data.subjects[b.s].name, 'de') || a.d.localeCompare(b.d))
+      .forEach((g) => rows.push([g.sem, data.subjects[g.s].name, data.subjects[g.s].type, TLONG[g.t], g.p, TEND[g.p], dstr(g.d)]));
+    offerFile('gradely-noten-' + today() + '.csv', '\ufeff' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n'), 'Noten als CSV');
+    return false;
+  },
+  backup: () => { try { localStorage.setItem(LS + '.backup', String(Date.now())); } catch (e) {} offerFile('gradely-sicherung-' + today() + '.json', JSON.stringify({ app: 'gradely', version: 1, saved: today(), settings: data.settings, subjects: data.subjects, grades: data.grades }, null, 2), 'Sicherung'); return false; },
+  import: () => { ui.importMsg = ''; $('#importFile').click(); return false; },
+  closeOut: () => { ui.out = null; },
+  copyOut: async () => {
+    const t = ui.out && ui.out.text; if (!t) return false;
+    try { await navigator.clipboard.writeText(t); ui.out.msg = 'Kopiert.'; }
+    catch (e) { const ta = $('#outText'); if (ta) { ta.focus(); ta.select(); } ui.out.msg = 'Text ist markiert – kopiere ihn mit „Kopieren“ aus dem Menü.'; }
+    render(); return false;
+  }
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
+  const fn = A[el.dataset.a]; if (!fn) return;
+  const r = fn(el);
+  if (r !== false && !(r instanceof Promise)) render();
+});
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.dataset.c === 'fDate') { ui.fDate = el.value || today(); render(); }
+  else if (el.dataset.c === 'role') { const s = data.subjects[el.dataset.id]; if (s) store.subject(Object.assign({}, s, { role: el.value })); render(); }
+  else if (el.dataset.c === 'exS' || el.dataset.c === 'exP') {
+    const ex = (data.settings.exams || []).map((e) => Object.assign({}, e)), i = Number(el.dataset.i);
+    if (!ex[i]) return;
+    if (el.dataset.c === 'exS') ex[i].s = el.value; else ex[i].p = el.value === '' ? null : Number(el.value);
+    store.settings({ exams: ex }); render();
+  }
+  else if (el.dataset.c === 'rename') {
+    const s = data.subjects[el.dataset.id]; if (!s) return;
+    const v = el.value.trim().slice(0, 40);
+    const dup = subjList().some((x) => x.id !== s.id && x.name.toLowerCase() === v.toLowerCase());
+    if (v && !dup && v !== s.name) store.subject(Object.assign({}, s, { name: v }));
+    else if (dup) flash(v + ' gibt es schon');
+    render();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && (ui.sheet || ui.out)) { ui.sheet = false; ui.editG = null; ui.out = null; render(); return; }
+  if (e.key !== 'Enter') return;
+  if (e.target.dataset && e.target.dataset.c === 'rename') { e.preventDefault(); e.target.blur(); }
+  if (e.target.id === 'newName') { e.preventDefault(); A.addSubj(); render(); const i = $('#newName'); if (i) i.focus(); }
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'newName') { ui.newName = e.target.value; if (ui.addErr) { ui.addErr = ''; const er = app.querySelector('.err'); if (er) er.remove(); } } });
+$('#importFile').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  importText(await f.text()); render();
+});
+
+/* ---------- start ---------- */
+connect();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
