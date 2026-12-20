@@ -192,9 +192,31 @@ function connect() {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   useLocal();
 }
+function dedupe() {
+  // subjects with the same name (e.g. from importing twice) become one; grades, Termine, exams and picks move along
+  const groups = {};
+  Object.values(data.subjects).forEach((s) => { const k = s.name.trim().toLowerCase(); (groups[k] = groups[k] || []).push(s); });
+  let changed = 0;
+  Object.values(groups).filter((g) => g.length > 1).forEach((g) => {
+    const cnt = (s) => Object.values(data.grades).filter((x) => x.s === s.id).length;
+    g.sort((a, b) => (b.type === 'LK') - (a.type === 'LK') || (!!b.role) - (!!a.role) || a.order - b.order || cnt(b) - cnt(a));
+    const keep = g[0], drop = g.slice(1), ids = new Set(drop.map((s) => s.id));
+    const merged = Object.assign({}, keep, { type: g.some((s) => s.type === 'LK') ? 'LK' : keep.type, role: keep.role || (drop.find((s) => s.role) || {}).role || null });
+    data.subjects[keep.id] = merged;
+    Object.values(data.grades).forEach((x) => { if (ids.has(x.s)) x.s = keep.id; });
+    Object.values(data.events || {}).forEach((x) => { if (ids.has(x.s)) x.s = keep.id; });
+    (data.settings.exams || []).forEach((x) => { if (ids.has(x.s)) x.s = keep.id; });
+    const pk = {}; Object.entries(data.settings.pick || {}).forEach(([k, v]) => { const [sid, sem] = k.split('|'); pk[(ids.has(sid) ? keep.id : sid) + '|' + sem] = v; }); data.settings.pick = pk;
+    drop.forEach((s) => { delete data.subjects[s.id]; });
+    changed += drop.length;
+  });
+  if (changed) writeLocal();
+  return changed;
+}
 function useLocal() {
   mode = 'local'; loaded = true;
   if (localCopy) data = fromPlain(localCopy);
+  const fixed = dedupe(); if (fixed) flash(fixed + (fixed === 1 ? ' doppeltes Fach' : ' doppelte Fächer') + ' zusammengeführt');
   applyTheme(); render();
 }
 function applyTheme() {
@@ -530,7 +552,7 @@ function vSettings(c) {
     '<button class="row" style="min-height:52px" data-a="paste"><span class="name grow">Sicherung als Text einfügen</span>' + ico(I.right, 16) + '</button></div>' +
     (ui.importMsg ? '<div class="meta" role="status">' + esc(ui.importMsg) + '</div>' : '') +
     '<div class="meta">' + ('Deine Noten liegen nur auf diesem Gerät, niemand sonst kann sie sehen. Sie funktionieren auch offline. ' + (lastBackup() ? 'Letzte Sicherung: ' + dstr(isoLocal(new Date(lastBackup()))) + '.' : 'Noch keine Sicherung gespeichert.')) + '</div></section>' +
-    '<div class="meta" style="text-align:center">GRADELY · Version 2.5</div></div>';
+    '<div class="meta" style="text-align:center">GRADELY · Version 2.6</div></div>';
 }
 function vEdit(c) {
   const lk = c.subjects.filter((s) => s.type === 'LK').length;
@@ -626,7 +648,7 @@ function importText(txt) {
     ns.forEach((s) => store.subject(s)); ng.forEach((g) => store.grade(g)); Object.values(d.events).forEach((v) => store.event(Object.assign({}, v, { s: fix(v.s) })));
     const st = Object.assign({}, data.settings);
     if (j.settings) { Object.keys(j.settings).forEach((key) => { if (key in d.settings) st[key] = d.settings[key]; }); st.exams = d.settings.exams.length ? d.settings.exams.map((e) => Object.assign({}, e, { s: fix(e.s) })) : data.settings.exams; const pk = {}; Object.entries(d.settings.pick || {}).forEach(([k, v]) => { const [sid, sem] = k.split('|'); pk[fix(sid) + '|' + sem] = v; }); st.pick = Object.assign({}, data.settings.pick, pk); store.settings(st); }
-    ui.importMsg = ''; const merged = Object.keys(map).length; flash(ng.length + ' Noten geladen · ' + (ns.length ? ns.length + ' neue Fächer' : 'keine neuen Fächer') + (merged ? ', ' + merged + ' schon vorhanden' : '')); return true;
+    ui.importMsg = ''; dedupe(); const merged = Object.keys(map).length; flash(ng.length + ' Noten geladen · ' + (ns.length ? ns.length + ' neue Fächer' : 'keine neuen Fächer') + (merged ? ', ' + merged + ' schon vorhanden' : '')); return true;
   } catch (err) { ui.importMsg = 'Das ist keine GRADELY-Sicherung.'; return false; }
 }
 const csvCell = (v) => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
