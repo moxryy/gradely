@@ -530,7 +530,7 @@ function vSettings(c) {
     '<button class="row" style="min-height:52px" data-a="paste"><span class="name grow">Sicherung als Text einfügen</span>' + ico(I.right, 16) + '</button></div>' +
     (ui.importMsg ? '<div class="meta" role="status">' + esc(ui.importMsg) + '</div>' : '') +
     '<div class="meta">' + ('Deine Noten liegen nur auf diesem Gerät, niemand sonst kann sie sehen. Sie funktionieren auch offline. ' + (lastBackup() ? 'Letzte Sicherung: ' + dstr(isoLocal(new Date(lastBackup()))) + '.' : 'Noch keine Sicherung gespeichert.')) + '</div></section>' +
-    '<div class="meta" style="text-align:center">GRADELY · Version 2.4</div></div>';
+    '<div class="meta" style="text-align:center">GRADELY · Version 2.5</div></div>';
 }
 function vEdit(c) {
   const lk = c.subjects.filter((s) => s.type === 'LK').length;
@@ -626,7 +626,7 @@ function importText(txt) {
     ns.forEach((s) => store.subject(s)); ng.forEach((g) => store.grade(g)); Object.values(d.events).forEach((v) => store.event(Object.assign({}, v, { s: fix(v.s) })));
     const st = Object.assign({}, data.settings);
     if (j.settings) { Object.keys(j.settings).forEach((key) => { if (key in d.settings) st[key] = d.settings[key]; }); st.exams = d.settings.exams.length ? d.settings.exams.map((e) => Object.assign({}, e, { s: fix(e.s) })) : data.settings.exams; const pk = {}; Object.entries(d.settings.pick || {}).forEach(([k, v]) => { const [sid, sem] = k.split('|'); pk[fix(sid) + '|' + sem] = v; }); st.pick = Object.assign({}, data.settings.pick, pk); store.settings(st); }
-    ui.importMsg = ''; flash(ns.length + ' Fächer und ' + ng.length + ' Noten geladen'); return true;
+    ui.importMsg = ''; const merged = Object.keys(map).length; flash(ng.length + ' Noten geladen · ' + (ns.length ? ns.length + ' neue Fächer' : 'keine neuen Fächer') + (merged ? ', ' + merged + ' schon vorhanden' : '')); return true;
   } catch (err) { ui.importMsg = 'Das ist keine GRADELY-Sicherung.'; return false; }
 }
 const csvCell = (v) => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
